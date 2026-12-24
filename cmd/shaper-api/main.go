@@ -170,6 +170,15 @@ func main() {
 		gs.Shutdown(1)
 	}
 
+	assignmentNamespace := config.AssignmentNamespace
+	if assignmentNamespace == "" {
+		assignmentNamespace = "all namespaces"
+	}
+	slog.InfoContext(ctx, "searched_namespaces",
+		"assignments", assignmentNamespace,
+		"profiles", config.ProfileNamespace,
+	)
+
 	// --------------------------------------------- TLS ------------------------------------------------------------ //
 
 	tlsConfig, err := tlsutil.BuildTLSConfig(&tlsutil.Config{
