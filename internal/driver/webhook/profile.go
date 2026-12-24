@@ -32,12 +32,9 @@ var (
 	_ webhook.CustomDefaulter = &Profile{}
 	_ webhook.CustomValidator = &Profile{}
 
-	// Regexes
-
 	contentNameRegex = regexp.MustCompile("")
 )
 
-// NewProfile returns a new Profile webhook.
 func NewProfile() *Profile {
 	return &Profile{}
 }
@@ -47,23 +44,21 @@ type Profile struct{}
 func (p *Profile) Default(ctx context.Context, obj runtime.Object) error {
 	profile, ok := obj.(*v1alpha1.Profile)
 	if !ok {
-		return NewUnsupportedResource(obj) // TODO: wrap err
+		return NewUnsupportedResource(obj)
 	}
 
 	if err := p.validateProfileStatic(ctx, obj); err != nil {
-		return err // TODO: wrap err
+		return err
 	}
 
-	// Initialize Labels map if nil
 	if profile.Labels == nil {
 		profile.Labels = make(map[string]string)
 	}
 
-	// 1. get config UUIDs
-	reverseIDMap := make(map[string]string)
-	for k, value := range profile.Labels {
+	uuidLabelByContentName := make(map[string]string)
+	for k, contentName := range profile.Labels {
 		if v1alpha1.IsUUIDLabelSelector(k) {
-			reverseIDMap[value] = k // "content name" -> "label holding uuid"
+			uuidLabelByContentName[contentName] = k
 		}
 	}
 
@@ -73,10 +68,9 @@ func (p *Profile) Default(ctx context.Context, obj runtime.Object) error {
 		}
 	}
 
-	// 3. Set labels preserving old UUIDs. (this is a bit overengineered, but may prevent a few race conditions).
 	for _, content := range profile.Spec.AdditionalContent {
 		if content.Exposed {
-			if id, ok := reverseIDMap[content.Name]; ok {
+			if id, ok := uuidLabelByContentName[content.Name]; ok {
 				profile.Labels[id] = content.Name
 			} else {
 				profile.Labels[v1alpha1.NewUUIDLabelSelector(uuid.New())] = content.Name
@@ -92,11 +86,11 @@ func (p *Profile) ValidateCreate(
 	obj runtime.Object,
 ) (admission.Warnings, error) {
 	if err := p.validateProfileStatic(ctx, obj); err != nil {
-		return nil, err // TODO: wrap err
+		return nil, err
 	}
 
 	if err := p.validateProfileDynamic(ctx, obj); err != nil {
-		return nil, err // TODO: wrap err
+		return nil, err
 	}
 
 	return nil, nil
@@ -107,11 +101,11 @@ func (p *Profile) ValidateUpdate(
 	oldObj, newObj runtime.Object,
 ) (admission.Warnings, error) {
 	if err := p.validateProfileStatic(ctx, newObj); err != nil {
-		return nil, err // TODO: wrap err
+		return nil, err
 	}
 
 	if err := p.validateProfileDynamic(ctx, newObj); err != nil {
-		return nil, err // TODO: wrap err
+		return nil, err
 	}
 
 	return nil, nil
@@ -127,7 +121,7 @@ func (p *Profile) validateProfileStatic(ctx context.Context, obj runtime.Object)
 		validateAdditionalContent,
 	} {
 		if err := f(ctx, obj); err != nil {
-			return err // TODO: wrap err
+			return err
 		}
 	}
 
@@ -135,11 +129,9 @@ func (p *Profile) validateProfileStatic(ctx context.Context, obj runtime.Object)
 }
 
 func (p *Profile) validateProfileDynamic(ctx context.Context, obj runtime.Object) error {
-	for _, f := range []validatingFunc{
-		// TODO
-	} {
+	for _, f := range []validatingFunc{} {
 		if err := f(ctx, obj); err != nil {
-			return err // TODO: wrap err
+			return err
 		}
 	}
 
@@ -154,17 +146,16 @@ func validateAdditionalContent(ctx context.Context, obj runtime.Object) error {
 	profile := obj.(*v1alpha1.Profile)
 
 	for _, content := range profile.Spec.AdditionalContent {
-		if !contentNameRegex.MatchString(content.Name) { // TODO: create the regex
-			return errors.New("invalid additionalContent name") // TODO: err + wrap err
+		if !contentNameRegex.MatchString(content.Name) {
+			return errors.New("invalid additionalContent name")
 		}
 
 		for _, transformer := range content.PostTransformations {
 			if err := validateTransformer(transformer); err != nil {
-				return err // TODO: wrap err
+				return err
 			}
 		}
 
-		// Count non-nil content sources
 		var i uint
 		if content.Inline != nil {
 			i++
@@ -180,17 +171,17 @@ func validateAdditionalContent(ctx context.Context, obj runtime.Object) error {
 		case i == 0 || i > 1:
 			return errors.New(
 				"additionalContent MUST contain exactly 1 content configuration",
-			) // TODO: wrap err
+			)
 		case content.Inline != nil:
 			return nil
 		case content.ObjectRef != nil:
 			if err := validateObjectRef(content.ObjectRef); err != nil {
-				return err // TODO: wrap err
+				return err
 			}
 			return nil
 		case content.Webhook != nil:
 			if err := validateWebhookConfig(content.Webhook); err != nil {
-				return err // TODO: wrap err
+				return err
 			}
 			return nil
 		}
@@ -201,11 +192,11 @@ func validateAdditionalContent(ctx context.Context, obj runtime.Object) error {
 
 func validateObjectRef(ref *v1alpha1.ObjectRef) error {
 	if err := validateResourceRef(ref.ResourceRef); err != nil {
-		return err // TODO: wrap err
+		return err
 	}
 
 	if err := validateJSONPath(ref.JSONPath); err != nil {
-		return err // TODO: wrap err
+		return err
 	}
 
 	return nil
@@ -214,13 +205,13 @@ func validateObjectRef(ref *v1alpha1.ObjectRef) error {
 func validateWebhookConfig(cfg *v1alpha1.WebhookConfig) error {
 	if cfg.BasicAuthObjectRef != nil {
 		if err := validateBasicAuthObjectRef(cfg.BasicAuthObjectRef); err != nil {
-			return err // TODO: wrap err
+			return err
 		}
 	}
 
 	if cfg.MTLSObjectRef != nil {
 		if err := validateMTLSObjectRef(cfg.MTLSObjectRef); err != nil {
-			return err // TODO: wrap err
+			return err
 		}
 	}
 
@@ -245,7 +236,7 @@ func validateTransformer(transformer v1alpha1.Transformer) error {
 		)
 	case transformer.Webhook != nil:
 		if err := validateWebhookConfig(transformer.Webhook); err != nil {
-			return err // TODO: wrap err
+			return err
 		}
 	}
 
@@ -254,7 +245,7 @@ func validateTransformer(transformer v1alpha1.Transformer) error {
 
 func validateBasicAuthObjectRef(ref *v1alpha1.BasicAuthObjectRef) error {
 	if err := validateResourceRef(ref.ResourceRef); err != nil {
-		return err // TODO: wrap err
+		return err
 	}
 
 	for _, s := range []string{
@@ -262,7 +253,7 @@ func validateBasicAuthObjectRef(ref *v1alpha1.BasicAuthObjectRef) error {
 		ref.PasswordJSONPath,
 	} {
 		if err := validateJSONPath(s); err != nil {
-			return err // TODO: wrap err
+			return err
 		}
 	}
 
@@ -271,7 +262,7 @@ func validateBasicAuthObjectRef(ref *v1alpha1.BasicAuthObjectRef) error {
 
 func validateMTLSObjectRef(ref *v1alpha1.MTLSObjectRef) error {
 	if err := validateResourceRef(ref.ResourceRef); err != nil {
-		return err // TODO: wrap err
+		return err
 	}
 
 	for _, s := range []string{
@@ -280,7 +271,7 @@ func validateMTLSObjectRef(ref *v1alpha1.MTLSObjectRef) error {
 		ref.ClientKeyJSONPath,
 	} {
 		if err := validateJSONPath(s); err != nil {
-			return err // TODO: wrap err
+			return err
 		}
 	}
 
@@ -297,7 +288,7 @@ func validateResourceRef(ref v1alpha1.ResourceRef) error {
 
 func validateJSONPath(s string) error {
 	if _, err := jsonpath.Parse("", s); err != nil {
-		return err // TODO: wrap err
+		return err
 	}
 
 	return nil

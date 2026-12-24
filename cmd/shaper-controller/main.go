@@ -42,7 +42,6 @@ func init() {
 }
 
 func main() {
-	// Load configuration
 	configPath := os.Getenv(ConfigPathEnvKey)
 	config, err := LoadConfig(configPath)
 	if err != nil {
@@ -50,7 +49,6 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Setup logger using shared logging utility
 	logging.Setup(logging.Options{
 		Development: config.DevelopmentMode,
 	})
@@ -67,13 +65,11 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Setup controllers
 	if err := setupControllers(mgr, ctrl.Log); err != nil {
 		setupLog.Error(err, "unable to setup controllers")
 		os.Exit(1)
 	}
 
-	// Setup health checks
 	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {
 		setupLog.Error(err, "unable to set up health check")
 		os.Exit(1)
@@ -107,7 +103,6 @@ func managerOptions(config *Config) ctrl.Options {
 }
 
 func setupControllers(mgr ctrl.Manager, log logr.Logger) error {
-	// Setup ProfileReconciler
 	profileReconciler := &reconciler.ProfileReconciler{
 		Client: mgr.GetClient(),
 		Scheme: mgr.GetScheme(),
@@ -120,7 +115,6 @@ func setupControllers(mgr ctrl.Manager, log logr.Logger) error {
 	}
 	log.Info("Profile controller registered")
 
-	// Setup AssignmentReconciler
 	assignmentReconciler := &reconciler.AssignmentReconciler{
 		Client: mgr.GetClient(),
 		Scheme: mgr.GetScheme(),
