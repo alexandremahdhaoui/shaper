@@ -71,6 +71,12 @@ func TestTheAssignmentAdapterSearchesOnlyTheNamespaceOfItsConfig(t *testing.T) {
 		})
 	}
 
+	t.Run("a request without a machine never gets the assignment of a machine", func(t *testing.T) {
+		withoutMachine := types.IPXESelectors{Buildarch: v1alpha1.X8664.String()}
+		_, err := adapter.NewAssignment(kubernetes, "machines").FindBySelectors(context.Background(), withoutMachine)
+		assert.ErrorIs(t, err, adapter.ErrAssignmentNotFound)
+	})
+
 	t.Run("an assignment of another namespace is not found", func(t *testing.T) {
 		_, err := adapter.NewAssignment(kubernetes, "empty").FindBySelectors(context.Background(), selectors)
 		assert.ErrorIs(t, err, adapter.ErrAssignmentNotFound)

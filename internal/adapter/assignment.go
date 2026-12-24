@@ -97,9 +97,7 @@ func (a *assignment) FindBySelectors(ctx context.Context, selectors types.IPXESe
 	if opt := buildarchLabelSelector(selectors.Buildarch); opt != nil {
 		opts = append(opts, opt)
 	}
-	if opt := uuidLabelSelector(selectors.UUID); opt != nil {
-		opts = append(opts, opt)
-	}
+	opts = append(opts, uuidLabelSelector(selectors.UUID))
 
 	if err := a.client.List(ctx, list, opts...); err != nil {
 		return types.Assignment{}, errors.Join(err, errAssignmentList, errAssignmentFindBySelectors)
