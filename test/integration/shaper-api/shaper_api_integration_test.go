@@ -595,7 +595,7 @@ func testSingleExposedContent(t *testing.T, k8sClient client.Client, baseURL str
 	// Create Profile with one exposed content
 	profile := &v1alpha1.Profile{}
 	profile.Name = profileName
-	profile.Namespace = "default"
+	profile.Namespace = shaperNamespace
 	profile.Labels = map[string]string{"test": "integration"}
 	profile.Spec = v1alpha1.ProfileSpec{
 		IPXETemplate: "#!ipxe\necho Test",
@@ -614,7 +614,7 @@ func testSingleExposedContent(t *testing.T, k8sClient client.Client, baseURL str
 	defer func() { _ = k8sClient.Delete(ctx, profile) }()
 
 	// Wait for webhook to add UUID labels
-	profile = waitForProfileUUIDLabels(t, k8sClient, "default", profileName, 1, 30*time.Second)
+	profile = waitForProfileUUIDLabels(t, k8sClient, shaperNamespace,profileName, 1, 30*time.Second)
 
 	// Extract UUID for the content
 	contentUUID := extractContentUUID(t, profile, "test-config")
@@ -638,7 +638,7 @@ func testMultipleExposedContent(t *testing.T, k8sClient client.Client, baseURL s
 	// Create Profile with multiple exposed content items
 	profile := &v1alpha1.Profile{}
 	profile.Name = profileName
-	profile.Namespace = "default"
+	profile.Namespace = shaperNamespace
 	profile.Labels = map[string]string{"test": "integration"}
 	profile.Spec = v1alpha1.ProfileSpec{
 		IPXETemplate: "#!ipxe\necho Test",
@@ -667,7 +667,7 @@ func testMultipleExposedContent(t *testing.T, k8sClient client.Client, baseURL s
 	defer func() { _ = k8sClient.Delete(ctx, profile) }()
 
 	// Wait for webhook to add 3 UUID labels
-	profile = waitForProfileUUIDLabels(t, k8sClient, "default", profileName, 3, 30*time.Second)
+	profile = waitForProfileUUIDLabels(t, k8sClient, shaperNamespace,profileName, 3, 30*time.Second)
 
 	// Test each content individually
 	contentNames := []string{"config1", "config2", "config3"}
@@ -709,7 +709,7 @@ storage:
 
 	profile := &v1alpha1.Profile{}
 	profile.Name = profileName
-	profile.Namespace = "default"
+	profile.Namespace = shaperNamespace
 	profile.Labels = map[string]string{"test": "integration"}
 	profile.Spec = v1alpha1.ProfileSpec{
 		IPXETemplate: "#!ipxe\necho Test",
@@ -731,7 +731,7 @@ storage:
 	defer func() { _ = k8sClient.Delete(ctx, profile) }()
 
 	// Wait for webhook to add UUID label
-	profile = waitForProfileUUIDLabels(t, k8sClient, "default", profileName, 1, 30*time.Second)
+	profile = waitForProfileUUIDLabels(t, k8sClient, shaperNamespace,profileName, 1, 30*time.Second)
 
 	// Extract UUID
 	contentUUID := extractContentUUID(t, profile, "butane-config")
@@ -768,7 +768,7 @@ func testNonExposedContent(t *testing.T, k8sClient client.Client, baseURL string
 	// Create Profile with mixed exposed and non-exposed content
 	profile := &v1alpha1.Profile{}
 	profile.Name = profileName
-	profile.Namespace = "default"
+	profile.Namespace = shaperNamespace
 	profile.Labels = map[string]string{"test": "integration"}
 	profile.Spec = v1alpha1.ProfileSpec{
 		IPXETemplate: "#!ipxe\necho Test",
@@ -792,7 +792,7 @@ func testNonExposedContent(t *testing.T, k8sClient client.Client, baseURL string
 	defer func() { _ = k8sClient.Delete(ctx, profile) }()
 
 	// Wait for webhook to add only 1 UUID label (for exposed content only)
-	profile = waitForProfileUUIDLabels(t, k8sClient, "default", profileName, 1, 30*time.Second)
+	profile = waitForProfileUUIDLabels(t, k8sClient, shaperNamespace,profileName, 1, 30*time.Second)
 
 	// Verify only exposed content has UUID
 	exposedUUID := extractContentUUID(t, profile, "exposed-content")

@@ -93,7 +93,7 @@ func TestProfile(t *testing.T) {
 		t.Helper()
 
 		cl.EXPECT().
-			List(ctx, mock.Anything, mock.Anything).
+			List(ctx, mock.Anything, client.InNamespace(namespace), mock.Anything).
 			RunAndReturn(func(_ context.Context, obj client.ObjectList, opts ...client.ListOption) error {
 				list := obj.(*v1alpha1.ProfileList)
 				*list = v1alpha1ProfileList

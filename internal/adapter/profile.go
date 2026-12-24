@@ -107,9 +107,8 @@ func (p *v1a1Profile) ListByContentID(
 	ctx context.Context,
 	configID uuid.UUID,
 ) ([]types.Profile, error) {
-	// list profiles
 	obj := new(v1alpha1.ProfileList)
-	if err := p.client.List(ctx, obj, uuidLabelSelector(configID)); apierrors.IsNotFound(err) ||
+	if err := p.client.List(ctx, obj, client.InNamespace(p.namespace), uuidLabelSelector(configID)); apierrors.IsNotFound(err) ||
 		len(obj.Items) == 0 {
 		return nil, errors.Join(err, ErrProfileNotFound, errProfileListByContentID)
 	} else if err != nil {
