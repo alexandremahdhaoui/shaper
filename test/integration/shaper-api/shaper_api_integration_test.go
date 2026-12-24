@@ -137,7 +137,7 @@ func testIPXEBySelectorsEndpoint(t *testing.T, baseURL, kubeconfigPath string) {
 	// Create Profile CRD using controller-runtime client
 	profile := &v1alpha1.Profile{}
 	profile.Name = profileName
-	profile.Namespace = "default"
+	profile.Namespace = shaperNamespace
 	profile.Labels = map[string]string{"test": "integration"}
 	profile.Spec = v1alpha1.ProfileSpec{
 		IPXETemplate: `#!ipxe
@@ -156,7 +156,7 @@ echo BuildArch: {{ .BuildArch }}
 	// Create Assignment CRD using controller-runtime client
 	assignment := &v1alpha1.Assignment{}
 	assignment.Name = assignmentName
-	assignment.Namespace = "default"
+	assignment.Namespace = shaperNamespace
 	assignment.Labels = map[string]string{"test": "integration"}
 	assignment.Spec = v1alpha1.AssignmentSpec{
 		SubjectSelectors: v1alpha1.SubjectSelectors{

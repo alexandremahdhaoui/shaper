@@ -89,6 +89,7 @@ func TestAssignment(t *testing.T) {
 			}
 
 			expectedListOptions = []interface{}{
+				client.InNamespace(namespace),
 				client.HasLabels{expectedBuildarchLabelSelector},
 				client.HasLabels{v1alpha1.DefaultAssignmentLabel},
 			}
@@ -104,7 +105,7 @@ func TestAssignment(t *testing.T) {
 			t.Run("ListError", func(t *testing.T) {
 				defer setup(t)()
 
-				cl.EXPECT().List(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(assert.AnError)
+				cl.EXPECT().List(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(assert.AnError)
 
 				actual, err := assignment.FindDefaultByBuildarch(ctx, inputBuildarch)
 				assert.ErrorIs(t, err, assert.AnError)
@@ -114,8 +115,7 @@ func TestAssignment(t *testing.T) {
 			t.Run("NotFound", func(t *testing.T) {
 				defer setup(t)()
 
-				// No assignment found.
-				cl.EXPECT().List(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
+				cl.EXPECT().List(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
 
 				actual, err := assignment.FindDefaultByBuildarch(ctx, inputBuildarch)
 				assert.ErrorIs(t, err, adapter.ErrAssignmentNotFound)
@@ -140,6 +140,7 @@ func TestAssignment(t *testing.T) {
 			}
 
 			expectedListOptions = []any{
+				client.InNamespace(namespace),
 				client.HasLabels{expectedBuildarchLabelSelector},
 				client.HasLabels{v1alpha1.NewUUIDLabelSelector(id)},
 			}
@@ -165,7 +166,6 @@ func TestAssignment(t *testing.T) {
 			t.Run("NotFound", func(t *testing.T) {
 				defer setup(t)()
 
-				// No assignment found.
 				cl.EXPECT().List(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(nil)
 
 				actual, err := assignment.FindBySelectors(ctx, types.IPXESelectors{})

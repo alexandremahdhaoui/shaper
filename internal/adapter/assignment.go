@@ -63,11 +63,9 @@ type assignment struct {
 // --------------------------------------------- FindDefaultByBuildarch ------------------------------------------------- //
 
 func (a *assignment) FindDefaultByBuildarch(ctx context.Context, buildarch string) (types.Assignment, error) {
-	// list assignment
 	list := new(v1alpha1.AssignmentList)
 
-	// Build list options, filtering out nil values
-	opts := make([]client.ListOption, 0, 2)
+	opts := []client.ListOption{client.InNamespace(a.namespace)}
 	if opt := buildarchLabelSelector(buildarch); opt != nil {
 		opts = append(opts, opt)
 	}
@@ -108,11 +106,9 @@ func (a *assignment) FindDefaultByBuildarch(ctx context.Context, buildarch strin
 // --------------------------------------------- FindBySelectors --------------------------------------------- //
 
 func (a *assignment) FindBySelectors(ctx context.Context, selectors types.IPXESelectors) (types.Assignment, error) {
-	// list assignment
 	list := new(v1alpha1.AssignmentList)
 
-	// Build list options, filtering out nil values
-	opts := make([]client.ListOption, 0, 2)
+	opts := []client.ListOption{client.InNamespace(a.namespace)}
 	if opt := buildarchLabelSelector(selectors.Buildarch); opt != nil {
 		opts = append(opts, opt)
 	}
