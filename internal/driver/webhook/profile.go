@@ -67,9 +67,8 @@ func (p *Profile) Default(ctx context.Context, obj runtime.Object) error {
 		}
 	}
 
-	// 2. Remove all "internal" labels.
 	for k := range profile.Labels {
-		if !v1alpha1.IsInternalLabel(k) {
+		if v1alpha1.IsInternalLabel(k) {
 			delete(profile.Labels, k)
 		}
 	}

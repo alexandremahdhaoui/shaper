@@ -57,19 +57,20 @@ func (a *Assignment) Default(ctx context.Context, obj runtime.Object) error {
 		return err // TODO: wrap err
 	}
 
-	// Initialize Labels map if nil
 	if assignment.Labels == nil {
 		assignment.Labels = make(map[string]string)
 	}
 
-	// 1. Remove all "internal" labels. (remove ones created by users && clean up old ones)
 	for k := range assignment.Labels {
-		if !v1alpha1.IsInternalLabel(k) {
+		if v1alpha1.IsInternalLabel(k) {
 			delete(assignment.Labels, k)
 		}
 	}
 
-	// 2. Add uuid subject selectors
+	if assignment.Spec.IsDefault {
+		assignment.Labels[v1alpha1.DefaultAssignmentLabel] = ""
+	}
+
 	for _, subjectID := range assignment.Spec.SubjectSelectors.UUIDList {
 		id, err := uuid.Parse(subjectID)
 		if err != nil {
