@@ -260,8 +260,6 @@ type Content struct {
 | `pkg/generated/resolverserver` | OpenAPI-generated server stubs for webhook resolver |
 | `pkg/generated/transformerserver` | OpenAPI-generated server stubs for webhook transformer |
 | `pkg/constants` | Shared constants |
-| `pkg/network` | Network utilities (bridge, dnsmasq, libvirt) |
-| `pkg/cloudinit` | Cloud-init configuration helpers |
 | `pkg/execcontext` | Execution context utilities |
 | `pkg/test/e2e` | E2E test helpers (libvirt, K8s, port-forward) |
 
