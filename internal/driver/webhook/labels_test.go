@@ -41,7 +41,9 @@ func TestTheAssignmentWebhookMakesTheInternalLabelsEqualToTheSpecAndKeepsTheLabe
 		{
 			name: "the label of a removed UUID goes away and the label of the user stays",
 			labels: map[string]string{
-				"team": "storage",
+				"team":                                  "storage",
+				"shaper.amahdha.com/owner":              "alice",
+				"backup.example.com/shaper.amahdha.com": "daily",
 				v1alpha1.NewUUIDLabelSelector(removedMachine): "",
 				v1alpha1.NewUUIDLabelSelector(keptMachine):    "",
 				v1alpha1.Arm64BuildarchLabelSelector:          "",
@@ -51,7 +53,9 @@ func TestTheAssignmentWebhookMakesTheInternalLabelsEqualToTheSpecAndKeepsTheLabe
 				UUIDList:      []string{keptMachine.String()},
 			}},
 			expected: map[string]string{
-				"team": "storage",
+				"team":                                  "storage",
+				"shaper.amahdha.com/owner":              "alice",
+				"backup.example.com/shaper.amahdha.com": "daily",
 				v1alpha1.NewUUIDLabelSelector(keptMachine): "",
 				v1alpha1.X8664BuildarchLabelSelector:       "",
 			},
@@ -93,8 +97,9 @@ func TestTheProfileWebhookKeepsTheLabelsOfTheUserAndRemovesTheUUIDOfHiddenConten
 	exposedLabel := v1alpha1.NewUUIDLabelSelector(uuid.New())
 	profile := &v1alpha1.Profile{
 		ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{
-			"team":       "storage",
-			exposedLabel: "exposed",
+			"team":                     "storage",
+			"shaper.amahdha.com/owner": "alice",
+			exposedLabel:               "exposed",
 			v1alpha1.NewUUIDLabelSelector(uuid.New()): "hidden",
 		}},
 		Spec: v1alpha1.ProfileSpec{AdditionalContent: []v1alpha1.AdditionalContent{
@@ -105,5 +110,9 @@ func TestTheProfileWebhookKeepsTheLabelsOfTheUserAndRemovesTheUUIDOfHiddenConten
 
 	require.NoError(t, webhook.NewProfile().Default(context.Background(), profile))
 
-	assert.Equal(t, map[string]string{"team": "storage", exposedLabel: "exposed"}, profile.Labels)
+	assert.Equal(t, map[string]string{
+		"team":                     "storage",
+		"shaper.amahdha.com/owner": "alice",
+		exposedLabel:               "exposed",
+	}, profile.Labels)
 }
