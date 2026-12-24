@@ -79,7 +79,7 @@ const (
 // metadata:
 //   name: your-assignment
 //   labels:
-//     shaper.amahdha.com/buildarch: arm64
+//     buildarch.shaper.amahdha.com/arm64: ""
 //     uuid.shaper.amahdha.com/c4a94672-05a1-4eda-a186-b4aa4544b146: ""
 //     uuid.shaper.amahdha.com/3f5f3c39-584e-4c7c-b6ff-137e1aaa7175: ""
 // spec:
