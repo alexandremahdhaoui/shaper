@@ -24,9 +24,9 @@
 # For Kubernetes deployment:
 #   This configuration is typically generated from Helm values (see charts/shaper-webhooks/values.yaml)
 
-# assignmentNamespace: Namespace where Assignment CRDs are located
-# The webhook will validate/mutate Assignments in this namespace
-assignmentNamespace: default
+# assignmentNamespace: Namespace where the webhook searches for duplicate Assignments
+# An empty value means all namespaces. Use the same value as shaper-api.
+assignmentNamespace: ""
 
 # profileNamespace: Namespace where Profile CRDs are located
 # The webhook will validate/mutate Profiles in this namespace

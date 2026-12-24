@@ -38,7 +38,7 @@ Key values in `charts/shaper-api/values.yaml`:
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| `config.assignmentNamespace` | `default` | Namespace for Assignments |
+| `config.assignmentNamespace` | `""` | Namespace for Assignments. Empty means all namespaces. Use the same value as in `shaper-webhooks` |
 | `config.profileNamespace` | `default` | Namespace for Profiles |
 | `config.apiServer.port` | `30443` | API HTTP port |
 | `config.probesServer.port` | `8081` | Health probes port |
@@ -54,6 +54,8 @@ helm install shaper-api ./charts/shaper-api \
   --set config.assignmentNamespace=shaper \
   --set config.profileNamespace=shaper
 ```
+
+Older versions ignored `config.assignmentNamespace` and searched all namespaces. After an update, a value that you set yourself limits the search to this namespace. The command `helm upgrade --reuse-values` keeps the old chart default `default`, so add `--set config.assignmentNamespace=""` to keep the search in all namespaces.
 
 ## How do I expose it externally?
 

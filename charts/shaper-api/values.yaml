@@ -18,8 +18,8 @@
 
 # shaper-api configuration
 config:
-  # Namespace for Assignment CRDs
-  assignmentNamespace: "default"
+  # Namespace for Assignment CRDs (empty means all namespaces)
+  assignmentNamespace: ""
   # Namespace for Profile CRDs
   profileNamespace: "default"
   # Kubeconfig path - use special value for in-cluster config

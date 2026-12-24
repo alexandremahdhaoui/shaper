@@ -42,7 +42,7 @@ kubectl get pods -l app.kubernetes.io/name=shaper-webhooks
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| `assignmentNamespace` | `default` | Namespace for Assignments |
+| `assignmentNamespace` | `""` | Namespace for Assignments. Empty means all namespaces. Use the same value as in `shaper-api` |
 | `profileNamespace` | `default` | Namespace for Profiles |
 | `webhookServer.port` | `9443` | Webhook HTTPS port |
 | `probesServer.port` | `8081` | Health probes port |

@@ -28,8 +28,8 @@ imagePullSecrets: []
 nameOverride: ""
 fullnameOverride: ""
 
-# Namespace to watch Assignment resources
-assignmentNamespace: default
+# Namespace to watch Assignment resources (empty means all namespaces)
+assignmentNamespace: ""
 
 # Namespace to watch Profile resources
 profileNamespace: default

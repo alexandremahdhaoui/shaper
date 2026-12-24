@@ -283,6 +283,8 @@ engines:
               createNamespace: false
               timeout: "5m"
               values:
+                assignmentNamespace: shaper-system
+                profileNamespace: shaper-system
                 image:
                   repository: "{{.Env.TESTENV_LCR_FQDN}}/shaper-webhook"
                   tag: latest
