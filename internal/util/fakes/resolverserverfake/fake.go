@@ -18,8 +18,8 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"net"
 	"net/http"
-	"strings"
 	"testing"
 
 	"github.com/alexandremahdhaoui/shaper/pkg/generated/resolverserver"
@@ -55,14 +55,10 @@ func (f *Fake) Resolve( //nolint:ireturn
 	return f.expectations[counter](ctx, request)
 }
 
-func (f *Fake) Start() *Fake {
-	go func() {
-		if err := f.Server.ListenAndServeTLS("", ""); !errors.Is(err, http.ErrServerClosed) {
-			require.NoError(f.t, err)
-		}
-	}()
-
-	return f
+func (f *Fake) serve(listener net.Listener) {
+	if err := f.Server.ServeTLS(listener, "", ""); !errors.Is(err, http.ErrServerClosed) {
+		assert.NoError(f.t, err)
+	}
 }
 
 func (f *Fake) AppendExpectation(expectation Expectation) *Fake {
@@ -82,12 +78,14 @@ func (f *Fake) AssertExpectationsAndShutdown() *Fake {
 	return f
 }
 
-func New(t *testing.T, addr string) *Fake {
+func New(t *testing.T, serverName string) *Fake {
 	t.Helper()
 
-	serverName := strings.SplitN(addr, ":", 2)[0] // a bit hacky
+	listener, err := net.Listen("tcp", net.JoinHostPort(serverName, "0"))
+	require.NoError(t, err)
+	_, port, err := net.SplitHostPort(listener.Addr().String())
+	require.NoError(t, err)
 
-	// generate mTLS certs
 	ca, err := certutil.NewCA()
 	require.NoError(t, err)
 
@@ -108,22 +106,19 @@ func New(t *testing.T, addr string) *Fake {
 	require.NoError(t, err)
 
 	fake.Server = http.Server{
-		Addr:    addr,
+		Addr:    net.JoinHostPort(serverName, port),
 		Handler: handler,
-		TLSConfig: &tls.Config{ // nolint: exhaust
+		TLSConfig: &tls.Config{
 			MinVersion:   tls.VersionTLS13,
 			Certificates: []tls.Certificate{tlsKeyPair},
 			RootCAs:      ca.Pool(),
 			ServerName:   serverName,
 			ClientAuth:   tls.RequireAndVerifyClientCert,
 			ClientCAs:    ca.Pool(),
-			// TODO: Parameterize InsecureSkipVerify to test use cases when a user would allow self-signed certs.
-			//      We may also have to update the RootCAs var.
-			InsecureSkipVerify: false, // TODO?
 		},
 	}
 
-	fake.Start()
+	go fake.serve(listener)
 
 	return fake
 }

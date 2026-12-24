@@ -112,8 +112,9 @@ func TestWebhookTransformer(t *testing.T) {
 
 		// -------------------------------------------------- Webhook Server Fake ----------------------------------- //
 
-		addr := strings.SplitN(inputConfig.Webhook.URL, "/", 2)[0]
-		serverMock = transformerserverfake.New(t, addr)
+		serverMock = transformerserverfake.New(t, testutil.WebhookServerFQDN)
+		addr := serverMock.Server.Addr
+		inputConfig.Webhook.URL = addr + "/" + testutil.WebhookServerURLPath
 
 		clientKey, clientCert, err := serverMock.CA.NewCertifiedKeyPEM(addr)
 		require.NoError(t, err)
@@ -217,8 +218,8 @@ func TestWebhookTransformer(t *testing.T) {
 
 		// -------------------------------------------------- Webhook Server Fake ----------------------------------- //
 
-		addr := strings.SplitN(inputConfig.Webhook.URL, "/", 2)[0]
-		serverMock = transformerserverfake.New(t, addr)
+		serverMock = transformerserverfake.New(t, testutil.WebhookServerFQDN)
+		inputConfig.Webhook.URL = serverMock.Server.Addr + "/" + testutil.WebhookServerURLPath
 
 		// -------------------------------------------------- Teardown  --------------------------------------------- //
 

@@ -233,8 +233,9 @@ func TestWebhookResolver(t *testing.T) {
 
 		// -------------------------------------------------- Webhook Server  --------------------------------------- //
 
-		addr := strings.SplitN(content.WebhookConfig.URL, "/", 2)[0]
-		mock = resolverserverfake.New(t, addr)
+		mock = resolverserverfake.New(t, testutil.WebhookServerFQDN)
+		addr := mock.Server.Addr
+		content.WebhookConfig.URL = addr + "/" + testutil.WebhookServerURLPath
 
 		clientKey, clientCert, err := mock.CA.NewCertifiedKeyPEM(addr)
 		require.NoError(t, err)
