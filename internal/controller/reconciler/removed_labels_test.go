@@ -44,10 +44,10 @@ func TestTheAssignmentReconcilerRemovesTheLabelsThatTheSpecNoLongerAsksFor(t *te
 		{
 			name: "a removed machine, a removed buildarch and a removed default",
 			labels: map[string]string{
-				"team":                                  "storage",
-				"shaper.amahdha.com/owner":              "alice",
-				"backup.example.com/shaper.amahdha.com": "daily",
-				v1alpha1.DefaultAssignmentLabel:         "",
+				"team":                                        "storage",
+				"shaper.amahdha.com/owner":                    "alice",
+				"backup.example.com/shaper.amahdha.com":       "daily",
+				v1alpha1.DefaultAssignmentLabel:               "",
 				v1alpha1.NewUUIDLabelSelector(removedMachine): "",
 				v1alpha1.NewUUIDLabelSelector(keptMachine):    "",
 				v1alpha1.Arm64BuildarchLabelSelector:          "",
@@ -58,21 +58,18 @@ func TestTheAssignmentReconcilerRemovesTheLabelsThatTheSpecNoLongerAsksFor(t *te
 				UUIDList:      []string{keptMachine.String()},
 			}},
 			expected: map[string]string{
-				"team":                                  "storage",
-				"shaper.amahdha.com/owner":              "alice",
-				"backup.example.com/shaper.amahdha.com": "daily",
+				"team":                                     "storage",
+				"shaper.amahdha.com/owner":                 "alice",
+				"backup.example.com/shaper.amahdha.com":    "daily",
 				v1alpha1.NewUUIDLabelSelector(keptMachine): "",
 				v1alpha1.X8664BuildarchLabelSelector:       "",
 			},
 		},
 		{
-			name: "an empty buildarch list keeps the labels that the webhook wrote for every buildarch",
+			name: "an empty buildarch list means every buildarch without the webhook too",
 			labels: map[string]string{
 				v1alpha1.NewUUIDLabelSelector(removedMachine): "",
-				v1alpha1.Arm32BuildarchLabelSelector:          "",
 				v1alpha1.Arm64BuildarchLabelSelector:          "",
-				v1alpha1.I386BuildarchLabelSelector:           "",
-				v1alpha1.X8664BuildarchLabelSelector:          "",
 			},
 			expected: map[string]string{
 				v1alpha1.Arm32BuildarchLabelSelector: "",

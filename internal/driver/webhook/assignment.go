@@ -18,7 +18,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/alexandremahdhaoui/shaper/internal/adapter"
 	"github.com/alexandremahdhaoui/shaper/internal/types"
@@ -56,37 +55,11 @@ func (a *Assignment) Default(ctx context.Context, obj runtime.Object) error {
 		return err
 	}
 
-	if assignment.Labels == nil {
-		assignment.Labels = make(map[string]string)
+	labels, err := assignment.ForeignLabelsAndLabelsOfTheSpec()
+	if err != nil {
+		return fmt.Errorf("computing the labels of assignment %q: %w", assignment.Name, err)
 	}
-
-	for k := range assignment.Labels {
-		if v1alpha1.IsInternalLabel(k) {
-			delete(assignment.Labels, k)
-		}
-	}
-
-	if assignment.Spec.IsDefault {
-		assignment.Labels[v1alpha1.DefaultAssignmentLabel] = ""
-	}
-
-	for _, subjectID := range assignment.Spec.SubjectSelectors.UUIDList {
-		id, err := uuid.Parse(subjectID)
-		if err != nil {
-			return err
-		}
-
-		v1alpha1.SetUUIDLabelSelector(assignment, id, "")
-	}
-
-	buildarchList := assignment.Spec.SubjectSelectors.BuildarchList
-	if len(buildarchList) == 0 {
-		buildarchList = slices.Clone(v1alpha1.AllowedBuildarchList)
-	}
-
-	for _, b := range buildarchList {
-		assignment.SetBuildarch(b)
-	}
+	assignment.Labels = labels
 
 	return nil
 }

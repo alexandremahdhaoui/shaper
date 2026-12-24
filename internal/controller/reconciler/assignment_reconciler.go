@@ -21,7 +21,6 @@ import (
 
 	"github.com/alexandremahdhaoui/shaper/pkg/v1alpha1"
 	"github.com/go-logr/logr"
-	"github.com/google/uuid"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -49,7 +48,10 @@ func (r *AssignmentReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return ctrl.Result{}, errors.Join(err, errors.New("failed to get assignment"))
 	}
 
-	labels := userLabelsAndLabelsOfTheSpec(&assignment, log)
+	labels, err := assignment.ForeignLabelsAndLabelsOfTheSpec()
+	if err != nil {
+		log.Error(err, "Skipping invalid UUIDs in subjectSelectors")
+	}
 	if maps.Equal(labels, assignment.Labels) {
 		log.V(1).Info("No label update needed")
 		return ctrl.Result{}, nil
@@ -63,36 +65,4 @@ func (r *AssignmentReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	}
 
 	return ctrl.Result{}, nil
-}
-
-func userLabelsAndLabelsOfTheSpec(assignment *v1alpha1.Assignment, log logr.Logger) map[string]string {
-	labels := make(map[string]string, len(assignment.Labels))
-	for key, value := range assignment.Labels {
-		if !v1alpha1.IsInternalLabel(key) {
-			labels[key] = value
-		}
-	}
-
-	buildarchList := assignment.Spec.SubjectSelectors.BuildarchList
-	if len(buildarchList) == 0 {
-		buildarchList = assignment.GetBuildarchList()
-	}
-	for _, buildarch := range buildarchList {
-		labels[v1alpha1.LabelSelector(buildarch.String(), v1alpha1.BuildarchPrefix)] = ""
-	}
-
-	for _, machine := range assignment.Spec.SubjectSelectors.UUIDList {
-		id, err := uuid.Parse(machine)
-		if err != nil {
-			log.Error(err, "Invalid UUID in subjectSelectors", "uuid", machine)
-			continue
-		}
-		labels[v1alpha1.NewUUIDLabelSelector(id)] = ""
-	}
-
-	if assignment.Spec.IsDefault {
-		labels[v1alpha1.DefaultAssignmentLabel] = ""
-	}
-
-	return labels
 }

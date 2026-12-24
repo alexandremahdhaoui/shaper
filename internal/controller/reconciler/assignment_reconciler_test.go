@@ -93,7 +93,7 @@ func TestAssignmentReconciler_Reconcile(t *testing.T) {
 			expectedError: false,
 		},
 		{
-			name: "Assignment with UUID selector but no label - should add UUID label",
+			name: "Assignment with UUID selector but no label - should add UUID label and every buildarch",
 			assignment: &v1alpha1.Assignment{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-assignment",
@@ -110,6 +110,10 @@ func TestAssignmentReconciler_Reconcile(t *testing.T) {
 			expectUpdate: true,
 			expectedLabels: map[string]string{
 				v1alpha1.NewUUIDLabelSelector(testUUID1): "",
+				v1alpha1.Arm32BuildarchLabelSelector:     "",
+				v1alpha1.Arm64BuildarchLabelSelector:     "",
+				v1alpha1.I386BuildarchLabelSelector:      "",
+				v1alpha1.X8664BuildarchLabelSelector:     "",
 			},
 			expectedError: false,
 		},
@@ -135,7 +139,7 @@ func TestAssignmentReconciler_Reconcile(t *testing.T) {
 			expectedError: false,
 		},
 		{
-			name: "Assignment with no selectors - no labels needed",
+			name: "Assignment with no selectors - should add every buildarch",
 			assignment: &v1alpha1.Assignment{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-assignment",
@@ -146,9 +150,14 @@ func TestAssignmentReconciler_Reconcile(t *testing.T) {
 					SubjectSelectors: v1alpha1.SubjectSelectors{},
 				},
 			},
-			expectUpdate:   false,
-			expectedLabels: map[string]string{},
-			expectedError:  false,
+			expectUpdate: true,
+			expectedLabels: map[string]string{
+				v1alpha1.Arm32BuildarchLabelSelector: "",
+				v1alpha1.Arm64BuildarchLabelSelector: "",
+				v1alpha1.I386BuildarchLabelSelector:  "",
+				v1alpha1.X8664BuildarchLabelSelector: "",
+			},
+			expectedError: false,
 		},
 		{
 			name: "Assignment with invalid UUID - should skip invalid UUID",
@@ -167,8 +176,12 @@ func TestAssignmentReconciler_Reconcile(t *testing.T) {
 			expectUpdate: true,
 			expectedLabels: map[string]string{
 				v1alpha1.NewUUIDLabelSelector(testUUID1): "",
+				v1alpha1.Arm32BuildarchLabelSelector:     "",
+				v1alpha1.Arm64BuildarchLabelSelector:     "",
+				v1alpha1.I386BuildarchLabelSelector:      "",
+				v1alpha1.X8664BuildarchLabelSelector:     "",
 			},
-			expectedError: false, // Should not error, just skip invalid UUID
+			expectedError: false,
 		},
 		{
 			name: "Assignment with isDefault true - should add default-assignment label",

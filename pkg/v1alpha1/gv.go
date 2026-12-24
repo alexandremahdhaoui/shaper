@@ -22,7 +22,6 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/scheme"
@@ -54,11 +53,6 @@ func LabelSelector(key string, prefixes ...string) string {
 
 func NewUUIDLabelSelector(id uuid.UUID) string {
 	return LabelSelector(id.String(), UUIDPrefix)
-}
-
-// SetUUIDLabelSelector sets a UUID label selector on a client.Object.
-func SetUUIDLabelSelector(obj client.Object, id uuid.UUID, value string) {
-	obj.GetLabels()[NewUUIDLabelSelector(id)] = value
 }
 
 func IsUUIDLabelSelector(key string) bool {

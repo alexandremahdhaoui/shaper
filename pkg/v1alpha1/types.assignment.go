@@ -51,13 +51,6 @@ var (
 
 		return out
 	}()
-
-	buildarchToLabel = map[Buildarch]string{
-		Arm32: Arm32BuildarchLabelSelector,
-		Arm64: Arm64BuildarchLabelSelector,
-		I386:  I386BuildarchLabelSelector,
-		X8664: X8664BuildarchLabelSelector,
-	}
 )
 
 // Buildarch is the build architecture of the machine.
@@ -171,9 +164,4 @@ func (a *Assignment) GetBuildarchList() []Buildarch {
 	}
 
 	return out
-}
-
-// SetBuildarch sets the build architecture for the assignment.
-func (a *Assignment) SetBuildarch(buildarch Buildarch) {
-	a.Labels[buildarchToLabel[buildarch]] = ""
 }
