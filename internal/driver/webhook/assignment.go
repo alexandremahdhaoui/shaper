@@ -202,7 +202,7 @@ func (a *Assignment) validateDefaultAssignmentForBuildarchIsUnique(ctx context.C
 			return err
 		}
 
-		if assign.Name == assignment.Name {
+		if isStoredVersionOf(assign, assignment) {
 			continue
 		}
 
@@ -210,6 +210,10 @@ func (a *Assignment) validateDefaultAssignmentForBuildarchIsUnique(ctx context.C
 	}
 
 	return nil
+}
+
+func isStoredVersionOf(stored types.Assignment, assignment *v1alpha1.Assignment) bool {
+	return stored.Namespace == assignment.Namespace && stored.Name == assignment.Name
 }
 
 func (a *Assignment) validateUUIDAssignmentIsUnique(ctx context.Context, obj runtime.Object) error {
@@ -232,7 +236,7 @@ func (a *Assignment) validateUUIDAssignmentIsUnique(ctx context.Context, obj run
 			return err
 		}
 
-		if matchedAssignment.Name == assignment.GetName() {
+		if isStoredVersionOf(matchedAssignment, assignment) {
 			continue
 		}
 

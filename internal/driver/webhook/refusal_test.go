@@ -33,7 +33,7 @@ func TestTheRefusalOfAnAssignmentNamesTheOtherAssignment(t *testing.T) {
 	const machine = "47c6da67-7477-4970-aa03-84e48ff4f6ad"
 	other := types.Assignment{Name: "older", Namespace: "machines"}
 
-	for name, test := range map[string]struct {
+	for kind, test := range map[string]struct {
 		spec     v1alpha1.AssignmentSpec
 		expected string
 	}{
@@ -50,18 +50,31 @@ func TestTheRefusalOfAnAssignmentNamesTheOtherAssignment(t *testing.T) {
 			expected: `machine "` + machine + `" already belongs to assignment machines/older`,
 		},
 	} {
-		t.Run(name, func(t *testing.T) {
-			assignments, profiles := mockadapter.NewMockAssignment(t), mockadapter.NewMockProfile(t)
-			profiles.EXPECT().GetInNamespace(mock.Anything, mock.Anything, mock.Anything).Return(types.Profile{}, nil)
-			assignments.EXPECT().FindDefaultByBuildarch(mock.Anything, "arm64").Return(other, nil).Maybe()
-			assignments.EXPECT().FindBySelectors(mock.Anything, mock.Anything).Return(other, nil).Maybe()
-			assignment := &v1alpha1.Assignment{ObjectMeta: metav1.ObjectMeta{Name: "newer"}, Spec: test.spec}
-			w := webhook.NewAssignment(assignments, profiles)
-			require.NoError(t, w.Default(context.Background(), assignment))
-
-			_, err := w.ValidateCreate(context.Background(), assignment)
-
-			require.ErrorContains(t, err, test.expected)
+		for _, metadata := range []metav1.ObjectMeta{
+			{Namespace: "machines", Name: "newer"},
+			{Namespace: "laboratory", Name: "older"},
+			{Namespace: "laboratory", Name: "newer"},
+		} {
+			t.Run(kind+" from "+metadata.Namespace+"/"+metadata.Name, func(t *testing.T) {
+				require.ErrorContains(t, answerOfTheWebhook(t, other, metadata, test.spec), test.expected)
+			})
+		}
+		t.Run(kind+" is no update of the same assignment", func(t *testing.T) {
+			require.NoError(t, answerOfTheWebhook(t, other, metav1.ObjectMeta{Namespace: "machines", Name: "older"}, test.spec))
 		})
 	}
+}
+
+func answerOfTheWebhook(t *testing.T, stored types.Assignment, metadata metav1.ObjectMeta, spec v1alpha1.AssignmentSpec) error {
+	t.Helper()
+	assignments, profiles := mockadapter.NewMockAssignment(t), mockadapter.NewMockProfile(t)
+	profiles.EXPECT().GetInNamespace(mock.Anything, mock.Anything, mock.Anything).Return(types.Profile{}, nil)
+	assignments.EXPECT().FindDefaultByBuildarch(mock.Anything, "arm64").Return(stored, nil).Maybe()
+	assignments.EXPECT().FindBySelectors(mock.Anything, mock.Anything).Return(stored, nil).Maybe()
+	assignment := &v1alpha1.Assignment{ObjectMeta: metadata, Spec: spec}
+	w := webhook.NewAssignment(assignments, profiles)
+	require.NoError(t, w.Default(context.Background(), assignment))
+
+	_, err := w.ValidateCreate(context.Background(), assignment)
+	return err
 }
