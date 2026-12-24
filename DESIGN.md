@@ -181,7 +181,7 @@ Selection Priority (highest to lowest):
 +-----------------------------------------------+
 ```
 
-The Assignment adapter uses Kubernetes label selectors for efficient queries. The AssignmentReconciler adds labels (`shaper.amahdha.com/buildarch-{arch}`, `uuid.shaper.amahdha.com/{uuid}`, `shaper.amahdha.com/default-assignment`) to Assignments based on their spec. This converts the selection algorithm into standard Kubernetes label-based list operations.
+The Assignment adapter uses Kubernetes label selectors for efficient queries. The AssignmentReconciler and the assignment webhook make three kinds of labels on an Assignment equal to its spec: `buildarch.shaper.amahdha.com/{arch}`, `uuid.shaper.amahdha.com/{uuid}` and `shaper.amahdha.com/default-assignment`. Both add missing labels and remove labels that the spec no longer asks for. An empty `buildarch` list gives the labels of all four build architectures. Labels with any other key belong to the user and stay unchanged. This converts the selection algorithm into standard Kubernetes label-based list operations.
 
 ## Technical Design
 
@@ -343,7 +343,7 @@ type Transformer interface {
 
 **Type conversion at adapter boundary.** Adapters convert between CRD types (`pkg/v1alpha1`) and internal domain types (`internal/types`). Controllers work exclusively with internal types. This isolates business logic from CRD API changes.
 
-**Label-based Kubernetes queries.** The AssignmentReconciler and ProfileReconciler add labels to CRDs based on spec fields. The adapter layer uses Kubernetes label selectors to query CRDs, converting domain queries into efficient K8s API calls.
+**Label-based Kubernetes queries.** The AssignmentReconciler makes the labels of an Assignment equal to its spec. The ProfileReconciler adds a UUID label for each exposed content. The adapter layer uses Kubernetes label selectors to query CRDs, converting domain queries into efficient K8s API calls.
 
 ## Alternatives Considered
 

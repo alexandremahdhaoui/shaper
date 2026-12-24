@@ -7,7 +7,7 @@ This directory contains the source code for the `shaper-controller` binary.
 The `shaper-controller` is a Kubernetes controller that reconciles Profile and Assignment CRDs. It:
 
 - Generates stable UUIDs for exposed additional content in Profiles.
-- Adds subject selector labels to Assignments for efficient K8s queries.
+- Adds subject selector labels to Assignments and removes the ones that the spec no longer asks for. Labels of the user stay unchanged.
 - Updates CRD status subresources after reconciliation.
 
 ## See Also

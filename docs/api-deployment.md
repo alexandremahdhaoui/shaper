@@ -55,7 +55,7 @@ helm install shaper-api ./charts/shaper-api \
   --set config.profileNamespace=shaper
 ```
 
-Older versions ignored `config.assignmentNamespace` and searched all namespaces. After an update, a value that you set yourself limits the search to this namespace. The command `helm upgrade --reuse-values` keeps the old chart default `default`, so add `--set config.assignmentNamespace=""` to keep the search in all namespaces.
+Older versions ignored `config.assignmentNamespace` and searched all namespaces. After an update, a value that you set yourself limits the search to this namespace. The command `helm upgrade --reuse-values` keeps the old chart default `default`, so add `--set config.assignmentNamespace=""` to keep the search in all namespaces. The log entry `searched_namespaces` at the start of `shaper-api` shows the namespaces in use.
 
 ## How do I expose it externally?
 

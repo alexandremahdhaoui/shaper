@@ -8,8 +8,8 @@ The `shaper-webhook` is a Kubernetes admission webhook server that validates and
 
 - Validates that each Profile content specifies exactly one source (inline, objectRef, or webhook).
 - Validates Assignment UUID formats, buildarch values, and default assignment rules.
-- Mutates Assignments to add UUID and buildarch labels.
-- Mutates Profiles to add UUID labels for exposed content.
+- Mutates Assignments so that their UUID, buildarch and default labels equal the spec. Labels of the user stay unchanged.
+- Mutates Profiles so that exactly the exposed content has a UUID label.
 
 ## See Also
 
