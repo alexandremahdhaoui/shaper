@@ -26,6 +26,7 @@ import (
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 )
@@ -60,16 +61,7 @@ func main() {
 		"leaderElection", config.LeaderElection,
 		"namespace", config.Namespace)
 
-	// Create manager
-	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
-		Scheme: scheme,
-		Metrics: metricsserver.Options{
-			BindAddress: config.MetricsBind,
-		},
-		HealthProbeBindAddress: config.HealthBind,
-		LeaderElection:         config.LeaderElection,
-		LeaderElectionID:       config.LeaderElectionID,
-	})
+	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), managerOptions(config))
 	if err != nil {
 		setupLog.Error(err, "unable to create manager")
 		os.Exit(1)
@@ -98,7 +90,22 @@ func main() {
 	}
 }
 
-// setupControllers registers all reconcilers with the manager
+func managerOptions(config *Config) ctrl.Options {
+	options := ctrl.Options{
+		Scheme: scheme,
+		Metrics: metricsserver.Options{
+			BindAddress: config.MetricsBind,
+		},
+		HealthProbeBindAddress: config.HealthBind,
+		LeaderElection:         config.LeaderElection,
+		LeaderElectionID:       config.LeaderElectionID,
+	}
+	if config.Namespace != "" {
+		options.Cache.DefaultNamespaces = map[string]cache.Config{config.Namespace: {}}
+	}
+	return options
+}
+
 func setupControllers(mgr ctrl.Manager, log logr.Logger) error {
 	// Setup ProfileReconciler
 	profileReconciler := &reconciler.ProfileReconciler{
