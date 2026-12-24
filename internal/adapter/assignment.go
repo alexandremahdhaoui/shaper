@@ -33,19 +33,11 @@ var (
 	errAssignmentList            = errors.New("listing assignment")
 )
 
-// --------------------------------------------------- INTERFACES --------------------------------------------------- //
-
-// Assignment is an interface for finding assignments.
 type Assignment interface {
-	// FindDefaultByBuildarch finds the default assignment for a given build architecture.
 	FindDefaultByBuildarch(ctx context.Context, buildarch string) (types.Assignment, error)
-	// FindBySelectors finds an assignment by a given set of selectors.
 	FindBySelectors(ctx context.Context, selectors types.IPXESelectors) (types.Assignment, error)
 }
 
-// --------------------------------------------------- CONSTRUCTORS ------------------------------------------------- //
-
-// NewAssignment returns a new Assignment.
 func NewAssignment(c client.Client, namespace string) Assignment {
 	return &assignment{
 		client:    c,
@@ -53,14 +45,10 @@ func NewAssignment(c client.Client, namespace string) Assignment {
 	}
 }
 
-// --------------------------------------------- CONCRETE IMPLEMENTATION -------------------------------------------- //
-
 type assignment struct {
 	client    client.Client
 	namespace string
 }
-
-// --------------------------------------------- FindDefaultByBuildarch ------------------------------------------------- //
 
 func (a *assignment) FindDefaultByBuildarch(ctx context.Context, buildarch string) (types.Assignment, error) {
 	list := new(v1alpha1.AssignmentList)
@@ -71,7 +59,6 @@ func (a *assignment) FindDefaultByBuildarch(ctx context.Context, buildarch strin
 	}
 	opts = append(opts, defaultAssignmentLabelSelector())
 
-	// Get the list of default matching the buildarch
 	if err := a.client.List(ctx, list, opts...); err != nil {
 		return types.Assignment{}, errors.Join(err, errAssignmentList, errAssignmentFindDefault)
 	}
@@ -102,8 +89,6 @@ func (a *assignment) FindDefaultByBuildarch(ctx context.Context, buildarch strin
 		SubjectSelectors: subjectSelectors,
 	}, nil
 }
-
-// --------------------------------------------- FindBySelectors --------------------------------------------- //
 
 func (a *assignment) FindBySelectors(ctx context.Context, selectors types.IPXESelectors) (types.Assignment, error) {
 	list := new(v1alpha1.AssignmentList)
@@ -147,8 +132,6 @@ func (a *assignment) FindBySelectors(ctx context.Context, selectors types.IPXESe
 	}, nil
 }
 
-// --------------------------------------------- UTILS -------------------------------------------------------------- //
-
 func buildarchLabelSelector(buildarch string) client.ListOption {
 	switch v1alpha1.Buildarch(buildarch) {
 	case v1alpha1.Arm32:
@@ -160,7 +143,6 @@ func buildarchLabelSelector(buildarch string) client.ListOption {
 	case v1alpha1.X8664:
 		return client.HasLabels{v1alpha1.X8664BuildarchLabelSelector}
 	default:
-		// not specifying anything implies any buildarch
 		return nil
 	}
 }
