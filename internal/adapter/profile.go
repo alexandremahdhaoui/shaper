@@ -35,8 +35,6 @@ var (
 
 	errProfileListByContentID = errors.New("listing profile by content id")
 
-	// Conversions
-
 	errConvertingProfile       = errors.New("converting profile")
 	errAddContExposedButNoUUID = errors.New(
 		"additional content is exposed but doesn't have a UUID",
@@ -44,21 +42,12 @@ var (
 	errConvertingTransformerConfig = errors.New("converting transformer config")
 )
 
-// --------------------------------------------------- INTERFACES --------------------------------------------------- //
-
-// Profile is an interface for getting profiles.
 type Profile interface {
-	// Get gets a profile by name in the adapter's configured namespace.
 	Get(ctx context.Context, name string) (types.Profile, error)
-	// GetInNamespace gets a profile by name in a specific namespace.
 	GetInNamespace(ctx context.Context, name, namespace string) (types.Profile, error)
-	// ListByContentID lists profiles by content ID.
 	ListByContentID(ctx context.Context, configID uuid.UUID) ([]types.Profile, error)
 }
 
-// --------------------------------------------------- CONSTRUCTORS ------------------------------------------------- //
-
-// NewProfile returns a new Profile.
 func NewProfile(c client.Client, namespace string) Profile {
 	return &v1a1Profile{
 		client:    c,
@@ -66,14 +55,10 @@ func NewProfile(c client.Client, namespace string) Profile {
 	}
 }
 
-// --------------------------------------------- CONCRETE IMPLEMENTATION -------------------------------------------- //
-
 type v1a1Profile struct {
 	client    client.Client
 	namespace string
 }
-
-// --------------------------------------------- Get ----------------------------------------------------------- //
 
 func (p *v1a1Profile) Get(ctx context.Context, name string) (types.Profile, error) {
 	return p.GetInNamespace(ctx, name, p.namespace)
@@ -99,10 +84,6 @@ func (p *v1a1Profile) GetInNamespace(ctx context.Context, name, namespace string
 	return out, nil
 }
 
-// --------------------------------------------- ListByContentID ------------------------------------------------------ //
-
-// ListByContentID retrieve at most one Profile by a config ID. The nature of UUIDs and the defaulting webhook driver
-// ensures the list contains at most 1 ID.
 func (p *v1a1Profile) ListByContentID(
 	ctx context.Context,
 	configID uuid.UUID,
@@ -128,8 +109,6 @@ func (p *v1a1Profile) ListByContentID(
 	return out, nil
 }
 
-// --------------------------------------------------- CONVERSION --------------------------------------------------- //
-
 var fromV1alpha1 ipxev1a1
 
 type ipxev1a1 struct{}
@@ -152,7 +131,6 @@ func (ipxev1a1) toProfile(input *v1alpha1.Profile) (types.Profile, error) {
 		content := types.Content{}
 		content.Name = c.Name
 
-		// 1. Is content exposed?
 		if c.Exposed {
 			content.Exposed = true
 
@@ -167,7 +145,6 @@ func (ipxev1a1) toProfile(input *v1alpha1.Profile) (types.Profile, error) {
 			content.ExposedUUID = id
 		}
 
-		// 2. Post transformers.
 		transformers, err := fromV1alpha1.toTransformerConfig(c.PostTransformations)
 		if err != nil {
 			return types.Profile{}, errors.Join(err, errConvertingProfile)
@@ -175,7 +152,6 @@ func (ipxev1a1) toProfile(input *v1alpha1.Profile) (types.Profile, error) {
 
 		content.PostTransformers = transformers
 
-		// 3. Content kind.
 		switch {
 		case c.Inline != nil:
 			content.ResolverKind = types.InlineResolverKind
@@ -198,7 +174,6 @@ func (ipxev1a1) toProfile(input *v1alpha1.Profile) (types.Profile, error) {
 			content.WebhookConfig = &cfg
 		}
 
-		// 4. Add content to the map.
 		out.AdditionalContent[c.Name] = content
 	}
 
@@ -341,10 +316,8 @@ func (ipxev1a1) toBasicAuthObjectRef(
 var errConvertingStringToJSONPath = errors.New("converting string to JSONPath")
 
 func toJSONPath(s string) (*jsonpath.JSONPath, error) {
-	// The Kubernetes JSONPath library requires expressions to be wrapped in curly braces.
-	// Without braces, it returns the literal string instead of evaluating the path.
-	// For example: ".data.key" returns ".data.key", but "{.data.key}" returns the actual value.
-	if len(s) > 0 && s[0] != '{' {
+	isLiteralWithoutBraces := len(s) > 0 && s[0] != '{'
+	if isLiteralWithoutBraces {
 		s = "{" + s + "}"
 	}
 
