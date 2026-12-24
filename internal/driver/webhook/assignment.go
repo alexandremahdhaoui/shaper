@@ -206,7 +206,7 @@ func (a *Assignment) validateDefaultAssignmentForBuildarchIsUnique(ctx context.C
 			continue
 		}
 
-		return errors.New("TODO")
+		return fmt.Errorf("assignment %s/%s is already the default for buildarch %q", assign.Namespace, assign.Name, b)
 	}
 
 	return nil
@@ -219,17 +219,13 @@ func (a *Assignment) validateUUIDAssignmentIsUnique(ctx context.Context, obj run
 		return nil
 	}
 
-	selectorsList := make([]types.IPXESelectors, 0)
-	for _, id := range assignment.Spec.SubjectSelectors.UUIDList {
-		parsed, _ := uuid.Parse(id)
+	for _, machine := range assignment.Spec.SubjectSelectors.UUIDList {
+		id, err := uuid.Parse(machine)
+		if err != nil {
+			return fmt.Errorf("parsing machine UUID %q: %w", machine, err)
+		}
 
-		selectorsList = append(selectorsList, types.IPXESelectors{
-			UUID: parsed,
-		})
-	}
-
-	for _, selectors := range selectorsList {
-		matchedAssignment, err := a.assignment.FindBySelectors(ctx, selectors)
+		matchedAssignment, err := a.assignment.FindBySelectors(ctx, types.IPXESelectors{UUID: id})
 		if errors.Is(err, adapter.ErrAssignmentNotFound) {
 			continue
 		} else if err != nil {
@@ -240,9 +236,8 @@ func (a *Assignment) validateUUIDAssignmentIsUnique(ctx context.Context, obj run
 			continue
 		}
 
-		return errors.Join(
-			errors.New("assignment cannot reference a subject selector referenced "),
-		)
+		return fmt.Errorf("assignment cannot reference a subject selector of another assignment: machine %q already belongs to assignment %s/%s",
+			machine, matchedAssignment.Namespace, matchedAssignment.Name)
 	}
 
 	return nil
