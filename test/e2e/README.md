@@ -32,8 +32,18 @@ forge test delete-env e2e ID   # Delete by ID
 
 ## How to debug?
 
-**Q: `virt-customize` fails with "supermin exited with error status 1"?**
-A: Your user cannot read a kernel in `/boot`. Unpack the packages `linux-image-<version>` and `linux-modules-<version>` into a directory, then name them in `.envrc` with `SUPERMIN_KERNEL`, `SUPERMIN_KERNEL_VERSION` and `SUPERMIN_MODULES`.
+**Q: The environment stops with "virt-customize needs a kernel"?**
+A: `virt-customize` builds the VM image as your normal user and needs a Linux kernel that your user can read. Ubuntu lets only root read the kernel. Run this command once, and again after an update installs a new kernel:
+
+```bash
+sudo chmod 0644 /boot/vmlinuz-*
+```
+
+WSL has no kernel in `/boot`. Run this command once on WSL:
+
+```bash
+sudo apt-get install --yes --no-install-recommends linux-image-virtual && sudo chmod 0644 /boot/vmlinuz-*
+```
 
 **Q: Permission denied for libvirt?**
 A: Add user to group: `sudo usermod -aG libvirt $USER`
