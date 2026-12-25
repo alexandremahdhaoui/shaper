@@ -521,6 +521,9 @@ func TestMTLSIPXEBoot_E2E(t *testing.T) {
 		if err := e2e.DowngradeShaperAPIToHTTP(cleanupCtx, cfg.Kubeconfig, helmConfig); err != nil {
 			t.Logf("Warning: failed to downgrade shaper-api: %v", err)
 		}
+		if err := e2e.WaitForShaperAPIRollout(cleanupCtx, k8sClient, cfg.Kubeconfig); err != nil {
+			t.Logf("Warning: an old shaper-api pod still runs: %v", err)
+		}
 
 		// Delete TLS secret
 		if err := e2e.DeleteTLSSecret(cleanupCtx, k8sClient, tlsSecretName, namespace); err != nil {
@@ -558,6 +561,7 @@ func TestMTLSIPXEBoot_E2E(t *testing.T) {
 	t.Log("Upgrading shaper-api with mTLS configuration...")
 	err = e2e.UpgradeShaperAPIWithMTLS(ctx, cfg.Kubeconfig, helmConfig)
 	require.NoError(t, err, "failed to upgrade shaper-api with mTLS")
+	require.NoError(t, e2e.WaitForShaperAPIRollout(ctx, k8sClient, cfg.Kubeconfig), "an old shaper-api pod still runs")
 	t.Logf("Upgraded shaper-api with mTLS on NodePort %d", mtlsNodePort)
 
 	// Step 3b: Set up port-forward for mTLS endpoint
@@ -572,7 +576,7 @@ func TestMTLSIPXEBoot_E2E(t *testing.T) {
 	})
 
 	// Wait for port-forward to be ready
-	err = e2e.WaitForMTLSPortForwardReady(mtlsPortForward, 30*time.Second)
+	err = e2e.WaitForMTLSPortForwardReady(mtlsPortForward, certSet, 30*time.Second)
 	require.NoError(t, err, "mTLS port-forward not ready")
 	t.Logf("mTLS port-forward ready on %s:%d", testBridgeIP(cfg), mtlsNodePort)
 
