@@ -20,7 +20,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"slices"
 	"strings"
 	"text/template"
 	"time"
@@ -29,53 +32,32 @@ import (
 )
 
 var (
-	// ErrVMClientCreate indicates a failure to create the VMClient.
 	ErrVMClientCreate = errors.New("failed to create VMClient")
-	// ErrVMCreate indicates a failure to create a VM.
-	ErrVMCreate = errors.New("failed to create VM")
-	// ErrVMDelete indicates a failure to delete a VM.
-	ErrVMDelete = errors.New("failed to delete VM")
-	// ErrVMGetIP indicates a failure to get the VM IP address.
-	ErrVMGetIP = errors.New("failed to get VM IP address")
-	// ErrVMStart indicates a failure to start a VM.
-	ErrVMStart = errors.New("failed to start VM")
-	// ErrBootTimeout indicates the VM did not boot within the timeout.
-	ErrBootTimeout = errors.New("boot timeout")
+	ErrVMCreate       = errors.New("failed to create VM")
+	ErrVMDelete       = errors.New("failed to delete VM")
+	ErrVMGetIP        = errors.New("failed to get VM IP address")
+	ErrVMStart        = errors.New("failed to start VM")
+	ErrBootTimeout    = errors.New("boot timeout")
 )
 
-// VMSpec defines the specification for creating a VM.
 type VMSpec struct {
-	// Memory in MB
-	Memory int
-	// VCPUs is the number of virtual CPUs
-	VCPUs int
-	// Network is the name of the libvirt network to connect to
-	Network string
-	// BootOrder is the list of boot devices (e.g., ["network", "hd"])
+	Memory    int
+	VCPUs     int
+	Network   string
 	BootOrder []string
-	// Firmware is the firmware type ("bios" or "uefi")
-	Firmware string
-	// AutoStart determines whether the VM should start automatically after creation
+	Firmware  string
 	AutoStart bool
-	// CDROMPath is the optional path to an ISO file to attach as a CDROM device.
-	// When set, the CDROM is configured as the primary boot device (boot order 1).
 	CDROMPath string
 }
 
-// VMClient manages VMs using virsh commands.
 type VMClient struct {
 	stateDir    string
-	namePrefix  string // prefix for all VM names in libvirt (for parallel isolation)
-	sshKeyPath  string // path to SSH key for DnsmasqServer access
-	dnsmasqIP   string // DnsmasqServer IP address
-	networkName string // actual libvirt network name (may be prefixed)
+	namePrefix  string
+	sshKeyPath  string
+	dnsmasqIP   string
+	networkName string
 }
 
-// NewVMClient creates a new VMClient with isolation parameters.
-// namePrefix is prepended to all VM names in virsh commands (empty means no prefix).
-// sshKeyPath is the path to the SSH key for DnsmasqServer access.
-// dnsmasqIP is the DnsmasqServer IP address (defaults to "192.168.100.2" if empty).
-// networkName is the libvirt network name for VMs (defaults to "TestNetwork" if empty).
 func NewVMClient(stateDir, namePrefix, sshKeyPath, dnsmasqIP, networkName string) (*VMClient, error) {
 	if stateDir == "" {
 		stateDir = "/tmp/shaper-testenv-vm"
@@ -98,8 +80,6 @@ func NewVMClient(stateDir, namePrefix, sshKeyPath, dnsmasqIP, networkName string
 	}, nil
 }
 
-// prefixedVMName returns the VM name with the isolation prefix prepended.
-// If no prefix is set, returns the name unchanged.
 func (c *VMClient) prefixedVMName(name string) string {
 	if c.namePrefix == "" {
 		return name
@@ -107,44 +87,32 @@ func (c *VMClient) prefixedVMName(name string) string {
 	return c.namePrefix + "-" + name
 }
 
-// CreateVM creates a new VM with the given name and specification.
-// If AutoStart is false, the VM is defined but not started (useful for UUID discovery).
-// Any existing VM with the same name is deleted first to prevent "domain already exists" errors
-// from leftover VMs of previous failed test runs.
-// The VM name is automatically prefixed with namePrefix for parallel isolation.
-// The spec.Network is overridden with the VMClient's networkName.
 func (c *VMClient) CreateVM(ctx context.Context, name string, spec VMSpec) error {
-	// Override network with the configured (possibly prefixed) network name
 	spec.Network = c.networkName
 
-	virshName := c.prefixedVMName(name)
-
-	// Pre-cleanup: delete any leftover VM with the same name from previous runs.
-	// This prevents "domain already exists" errors when a previous test run failed
-	// and didn't clean up properly. DeleteVM handles non-existent VMs gracefully.
 	_ = c.DeleteVM(ctx, name)
 
-	// Generate libvirt XML for the VM (uses virshName for the actual libvirt domain)
-	xml, err := c.generateVMXML(virshName, spec)
+	consolePath := c.GetConsolePath(name)
+	virshName := c.prefixedVMName(name)
+	xml, err := c.generateVMXML(virshName, consolePath, spec)
 	if err != nil {
 		return errors.Join(ErrVMCreate, err)
 	}
 
-	// Write XML to temporary file
-	xmlPath := fmt.Sprintf("%s/%s.xml", c.stateDir, virshName)
-	cmd := exec.CommandContext(ctx, "bash", "-c", fmt.Sprintf("mkdir -p %s && cat > %s", c.stateDir, xmlPath))
-	cmd.Stdin = strings.NewReader(xml)
-	if output, err := cmd.CombinedOutput(); err != nil {
-		return errors.Join(ErrVMCreate, errors.New(string(output)), err)
+	xmlPath := filepath.Join(c.stateDir, virshName+".xml")
+	if err := errors.Join(
+		os.MkdirAll(c.stateDir, 0o755),
+		os.WriteFile(xmlPath, []byte(xml), 0o600),
+		createConsoleLogReadableForThisUser(consolePath),
+	); err != nil {
+		return errors.Join(ErrVMCreate, err)
 	}
 
-	// Define the VM using virsh
 	defineCmd := exec.CommandContext(ctx, "virsh", "define", xmlPath)
 	if output, err := defineCmd.CombinedOutput(); err != nil {
 		return errors.Join(ErrVMCreate, errors.New(string(output)), err)
 	}
 
-	// Start the VM if AutoStart is true
 	if spec.AutoStart {
 		if err := c.StartVM(ctx, name); err != nil {
 			return err
@@ -154,7 +122,10 @@ func (c *VMClient) CreateVM(ctx context.Context, name string, spec VMSpec) error
 	return nil
 }
 
-// StartVM starts a VM by name (automatically prefixed).
+func createConsoleLogReadableForThisUser(path string) error {
+	return os.WriteFile(path, nil, 0o600)
+}
+
 func (c *VMClient) StartVM(ctx context.Context, name string) error {
 	cmd := exec.CommandContext(ctx, "virsh", "start", c.prefixedVMName(name))
 	if output, err := cmd.CombinedOutput(); err != nil {
@@ -163,26 +134,19 @@ func (c *VMClient) StartVM(ctx context.Context, name string) error {
 	return nil
 }
 
-// DeleteVM deletes a VM by name (automatically prefixed).
-// This will stop the VM if running and undefine it.
 func (c *VMClient) DeleteVM(ctx context.Context, name string) error {
 	virshName := c.prefixedVMName(name)
 
-	// First try to destroy (force stop) the VM (ignore errors if already stopped)
 	destroyCmd := exec.CommandContext(ctx, "virsh", "destroy", virshName)
 	_ = destroyCmd.Run()
 
-	// Give libvirt a moment to clean up after destroy
 	time.Sleep(1 * time.Second)
 
-	// Undefine the VM - try with --nvram first, then without (for BIOS VMs)
 	cmd := exec.CommandContext(ctx, "virsh", "undefine", virshName, "--nvram")
 	if _, err := cmd.CombinedOutput(); err != nil {
-		// Try without --nvram for BIOS VMs
 		cmd = exec.CommandContext(ctx, "virsh", "undefine", virshName)
 		output, err := cmd.CombinedOutput()
 		if err != nil {
-			// Ignore error if VM doesn't exist
 			if strings.Contains(string(output), "Domain not found") ||
 				strings.Contains(string(output), "failed to get domain") {
 				return nil
@@ -194,12 +158,9 @@ func (c *VMClient) DeleteVM(ctx context.Context, name string) error {
 	return nil
 }
 
-// GetVMIP returns the IP address of a VM (name is automatically prefixed).
-// It uses virsh domifaddr to query the VM's network interface.
 func (c *VMClient) GetVMIP(ctx context.Context, name string) (string, error) {
 	virshName := c.prefixedVMName(name)
 
-	// Wait for the VM to get an IP (max 60 seconds)
 	deadline := time.Now().Add(60 * time.Second)
 	pollInterval := 2 * time.Second
 
@@ -221,25 +182,14 @@ func (c *VMClient) GetVMIP(ctx context.Context, name string) (string, error) {
 	return "", errors.Join(ErrVMGetIP, errors.New("timeout waiting for VM IP"))
 }
 
-// tryGetVMIP attempts to get the VM IP once.
-// It first tries virsh domifaddr (requires guest agent), then falls back to
-// checking dnsmasq leases (for PXE boot VMs without guest agent).
-// Note: name should already be the prefixed virsh domain name.
 func (c *VMClient) tryGetVMIP(ctx context.Context, name string) (string, error) {
-	// Method 1: Try virsh domifaddr (requires guest agent)
 	cmd := exec.CommandContext(ctx, "virsh", "domifaddr", name)
 	output, err := cmd.Output()
 	if err == nil {
-		// Parse the output to extract IP address
-		// Format:
-		//  Name       MAC address          Protocol     Address
-		// -------------------------------------------------------------------------------
-		//  vnet0      52:54:00:6e:68:03    ipv4         192.168.100.103/24
 		lines := strings.Split(string(output), "\n")
 		for _, line := range lines {
 			fields := strings.Fields(line)
 			if len(fields) >= 4 && fields[2] == "ipv4" {
-				// Extract IP from "192.168.100.103/24" format
 				ipWithMask := fields[3]
 				ip := strings.Split(ipWithMask, "/")[0]
 				return ip, nil
@@ -247,14 +197,11 @@ func (c *VMClient) tryGetVMIP(ctx context.Context, name string) (string, error) 
 		}
 	}
 
-	// Method 2: Get MAC address and check dnsmasq leases
-	// This works for PXE boot VMs without guest agent
 	mac, err := c.getVMMAC(ctx, name)
 	if err != nil || mac == "" {
 		return "", nil
 	}
 
-	// Check dnsmasq leases via SSH to DnsmasqServer
 	ip, err := c.getIPFromDnsmasqLeases(ctx, mac)
 	if err == nil && ip != "" {
 		return ip, nil
@@ -263,7 +210,6 @@ func (c *VMClient) tryGetVMIP(ctx context.Context, name string) (string, error) 
 	return "", nil
 }
 
-// getVMMAC returns the MAC address of a VM's first network interface.
 func (c *VMClient) getVMMAC(ctx context.Context, name string) (string, error) {
 	cmd := exec.CommandContext(ctx, "virsh", "domiflist", name)
 	output, err := cmd.Output()
@@ -271,13 +217,9 @@ func (c *VMClient) getVMMAC(ctx context.Context, name string) (string, error) {
 		return "", err
 	}
 
-	// Parse output:
-	// Interface  Type       Source     Model       MAC
-	// -------------------------------------------------------
-	// -          network    TestNetwork virtio      52:54:00:6e:68:03
 	lines := strings.Split(string(output), "\n")
 	for _, line := range lines {
-		if strings.Contains(line, "52:54:") { // MAC addresses from QEMU start with 52:54:
+		if strings.Contains(line, "52:54:") {
 			fields := strings.Fields(line)
 			if len(fields) >= 5 {
 				return fields[4], nil
@@ -288,10 +230,7 @@ func (c *VMClient) getVMMAC(ctx context.Context, name string) (string, error) {
 	return "", nil
 }
 
-// getIPFromDnsmasqLeases checks dnsmasq leases for a given MAC address.
-// It SSHs to the DnsmasqServer to read the leases file.
 func (c *VMClient) getIPFromDnsmasqLeases(ctx context.Context, mac string) (string, error) {
-	// SSH to DnsmasqServer to read leases
 	cmd := exec.CommandContext(ctx, "ssh",
 		"-o", "StrictHostKeyChecking=no",
 		"-o", "UserKnownHostsFile=/dev/null",
@@ -305,8 +244,6 @@ func (c *VMClient) getIPFromDnsmasqLeases(ctx context.Context, mac string) (stri
 		return "", err
 	}
 
-	// Parse leases file:
-	// 1766068869 52:54:00:8e:2d:ed 192.168.100.132 * 01:52:54:00:8e:2d:ed
 	macLower := strings.ToLower(mac)
 	lines := strings.Split(string(output), "\n")
 	for _, line := range lines {
@@ -322,7 +259,6 @@ func (c *VMClient) getIPFromDnsmasqLeases(ctx context.Context, mac string) (stri
 	return "", nil
 }
 
-// GetVMUUID returns the UUID of a VM (name is automatically prefixed).
 func (c *VMClient) GetVMUUID(ctx context.Context, name string) (uuid.UUID, error) {
 	cmd := exec.CommandContext(ctx, "virsh", "domuuid", c.prefixedVMName(name))
 	output, err := cmd.Output()
@@ -332,29 +268,18 @@ func (c *VMClient) GetVMUUID(ctx context.Context, name string) (uuid.UUID, error
 	return uuid.Parse(strings.TrimSpace(string(output)))
 }
 
-// GetConsolePath returns the path to the VM's console log file.
-// The name is automatically prefixed to match the actual libvirt domain name.
 func (c *VMClient) GetConsolePath(name string) string {
-	return fmt.Sprintf("/tmp/%s-console.log", c.prefixedVMName(name))
+	return filepath.Join(c.stateDir, c.prefixedVMName(name)+"-console.log")
 }
 
-// GetConsoleLog reads the VM's console log.
-// This is useful for debugging PXE boot issues.
-// Note: Uses sudo because libvirt creates console files as root.
-func (c *VMClient) GetConsoleLog(ctx context.Context, name string) (string, error) {
-	consolePath := c.GetConsolePath(name)
-	// Use sudo cat because libvirt creates console files as root
-	cmd := exec.CommandContext(ctx, "sudo", "cat", consolePath)
-	output, err := cmd.Output()
+func (c *VMClient) GetConsoleLog(_ context.Context, name string) (string, error) {
+	output, err := os.ReadFile(c.GetConsolePath(name))
 	if err != nil {
 		return "", fmt.Errorf("failed to read console log: %w", err)
 	}
 	return string(output), nil
 }
 
-// WaitForBootComplete waits for the VM to complete OS boot by polling the console log.
-// It checks for boot markers: "Linux version", "localhost login:", or "Welcome to".
-// Returns nil when any boot marker is found, or ErrBootTimeout if timeout is reached.
 func (c *VMClient) WaitForBootComplete(ctx context.Context, name string, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	pollInterval := 2 * time.Second
@@ -387,11 +312,6 @@ func (c *VMClient) WaitForBootComplete(ctx context.Context, name string, timeout
 	return errors.Join(ErrBootTimeout, fmt.Errorf("timeout after %v waiting for boot markers in console log", timeout))
 }
 
-// WaitForAlpineBootComplete waits for the VM to complete Alpine Linux boot by polling the console log.
-// It checks for two markers: "Alpine Init" (proves Alpine specifically booted) and the e2eMarker
-// string (proves the correct profile was served via kernel cmdline).
-// Returns nil when BOTH markers are found, or an error with details about which markers were
-// found/missing and the last ~500 chars of console log.
 func (c *VMClient) WaitForAlpineBootComplete(ctx context.Context, name string, e2eMarker string, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	pollInterval := 2 * time.Second
@@ -416,7 +336,6 @@ func (c *VMClient) WaitForAlpineBootComplete(ctx context.Context, name string, e
 		time.Sleep(pollInterval)
 	}
 
-	// Build descriptive error with found/missing markers and console tail
 	var found, missing []string
 	lastLog := "no console log available"
 
@@ -450,14 +369,6 @@ func (c *VMClient) WaitForAlpineBootComplete(ctx context.Context, name string, e
 	))
 }
 
-// WaitForDnsmasqServerReady waits for the DnsmasqServer VM to be fully ready.
-// This checks:
-// 1. SSH is accessible
-// 2. The iPXE binary exists at /var/lib/tftpboot/undionly.kpxe
-// 3. dnsmasq service is running
-// 4. TFTP is actually serving the iPXE binary (verified via curl tftp://)
-// This is critical because the DnsmasqServer builds the custom iPXE binary during cloud-init,
-// which can take several minutes. VMs that try to PXE boot before this completes will fail.
 func (c *VMClient) WaitForDnsmasqServerReady(ctx context.Context, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 
@@ -468,8 +379,6 @@ func (c *VMClient) WaitForDnsmasqServerReady(ctx context.Context, timeout time.D
 		default:
 		}
 
-		// Check if iPXE binary exists and dnsmasq is active
-		// Use LogLevel=ERROR to suppress SSH warnings that would pollute the output
 		cmd := exec.CommandContext(ctx, "ssh",
 			"-o", "StrictHostKeyChecking=no",
 			"-o", "UserKnownHostsFile=/dev/null",
@@ -492,26 +401,18 @@ func (c *VMClient) WaitForDnsmasqServerReady(ctx context.Context, timeout time.D
 	return errors.New("timeout waiting for DnsmasqServer to be ready (iPXE binary and dnsmasq)")
 }
 
-// SSHKeyPath returns the SSH key path used for DnsmasqServer access.
 func (c *VMClient) SSHKeyPath() string {
 	return c.sshKeyPath
 }
 
-// DnsmasqIP returns the DnsmasqServer IP address.
 func (c *VMClient) DnsmasqIP() string {
 	return c.dnsmasqIP
 }
 
-// StateDir returns the state directory path.
 func (c *VMClient) StateDir() string {
 	return c.stateDir
 }
 
-// vmXMLTemplate is the libvirt domain XML template for PXE boot VMs.
-// Note: Uses e1000 NIC for PXE boot because it has built-in iPXE ROM.
-// virtio requires external ROM file which has permission issues with QEMU sandbox.
-// The UUID is explicitly set in both <uuid> and <sysinfo> so iPXE sees the same UUID.
-// Console output is captured to a file for debugging PXE boot issues.
 const vmXMLTemplate = `<domain type='kvm'>
   <name>{{ .Name }}</name>
   <uuid>{{ .UUID }}</uuid>
@@ -562,63 +463,35 @@ const vmXMLTemplate = `<domain type='kvm'>
 {{- end }}
     </interface>
     <serial type='file'>
-      <source path='{{ .ConsolePath }}' append='off'/>
+      <source path='{{ .ConsolePath }}' append='on'/>
       <target port='0'/>
     </serial>
     <console type='file'>
-      <source path='{{ .ConsolePath }}' append='off'/>
+      <source path='{{ .ConsolePath }}' append='on'/>
       <target type='serial' port='0'/>
     </console>
     <graphics type='vnc' port='-1' autoport='yes'/>
   </devices>
 </domain>`
 
-// generateVMXML generates the libvirt domain XML for the VM.
-func (c *VMClient) generateVMXML(name string, spec VMSpec) (string, error) {
+func (c *VMClient) generateVMXML(name, consolePath string, spec VMSpec) (string, error) {
 	tmpl, err := template.New("vm").Parse(vmXMLTemplate)
 	if err != nil {
 		return "", err
 	}
 
-	// Check if network boot is enabled (needed for PXE ROM)
-	hasNetworkBoot := false
-	for _, dev := range spec.BootOrder {
-		if dev == "network" {
-			hasNetworkBoot = true
-			break
-		}
-	}
-
-	// Generate a UUID for the VM. This UUID will be used both as the
-	// libvirt domain UUID and (via smbios mode='uuid') as the SMBIOS UUID
-	// that iPXE reports in ${uuid}.
-	vmUUID := uuid.New()
-
-	// Console log path for capturing PXE boot output
-	consolePath := fmt.Sprintf("/tmp/%s-console.log", name)
-
 	data := struct {
+		VMSpec
 		Name           string
 		UUID           string
-		Memory         int
-		VCPUs          int
-		Network        string
-		BootOrder      []string
-		Firmware       string
 		HasNetworkBoot bool
 		ConsolePath    string
-		CDROMPath      string
 	}{
+		VMSpec:         spec,
 		Name:           name,
-		UUID:           vmUUID.String(),
-		Memory:         spec.Memory,
-		VCPUs:          spec.VCPUs,
-		Network:        spec.Network,
-		BootOrder:      spec.BootOrder,
-		Firmware:       spec.Firmware,
-		HasNetworkBoot: hasNetworkBoot,
+		UUID:           uuid.NewString(),
+		HasNetworkBoot: slices.Contains(spec.BootOrder, "network"),
 		ConsolePath:    consolePath,
-		CDROMPath:      spec.CDROMPath,
 	}
 
 	var buf strings.Builder
