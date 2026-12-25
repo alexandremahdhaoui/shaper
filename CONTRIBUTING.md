@@ -80,7 +80,7 @@ Shaper uses [forge](https://github.com/alexandremahdhaoui/forge) for builds and 
 
 ```bash
 forge test run lint-tags       # Verify build tags on test files
-forge test run lint-licenses   # Verify license headers
+forge test run lint-license    # Verify LICENSE and the license headers
 forge test run lint            # golangci-lint (v1.62)
 forge test run unit            # Unit tests
 forge test run e2e             # E2E tests (requires Kind + Docker)
@@ -195,7 +195,7 @@ See the [forge documentation](https://github.com/alexandremahdhaoui/forge) for e
 
 **Build tags:** E2E tests use `//go:build e2e`. Unit tests use `//go:build unit`. Every test file requires a build tag. The `lint-tags` stage enforces this.
 
-**License headers:** Every `.go` file requires the Apache 2.0 header from `hack/boilerplate.go.txt`. The `lint-licenses` stage enforces this.
+**License headers:** Every source file requires the Apache 2.0 header. The `lint-license` stage enforces this and leaves out generated files. `forge build` writes the header from `hack/boilerplate.go.txt` into the generated OpenAPI and deepcopy files.
 
 **Generated files:** Run `forge build` after changing `api/*.yaml` or `pkg/v1alpha1/` types. Do not edit files under `pkg/generated/` or `internal/util/mocks/` by hand.
 

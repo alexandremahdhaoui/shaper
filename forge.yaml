@@ -20,8 +20,13 @@ test:
   - name: lint-tags
     runner: forge://go-lint-tags
 
-  - name: lint-licenses
-    runner: forge://go-lint-licenses
+  - name: lint-license
+    runner: forge://license-lint
+    spec:
+      exclude:
+        - .gitignore
+        - charts/*/.helmignore
+        - charts/shaper-crds/templates/crds
 
   - name: lint
     runner: forge://go-lint
