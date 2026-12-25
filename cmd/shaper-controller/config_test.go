@@ -36,8 +36,22 @@ func TestNewDefaultConfig(t *testing.T) {
 	assert.Equal(t, "", config.Namespace)
 }
 
+func clearVariablesOfTheConfig(t *testing.T) {
+	t.Helper()
+	for _, name := range []string{
+		"SHAPER_CONTROLLER_METRICS_ADDR",
+		"SHAPER_CONTROLLER_HEALTH_ADDR",
+		"SHAPER_CONTROLLER_LEADER_ELECTION_ID",
+		"SHAPER_CONTROLLER_LEADER_ELECTION",
+		"SHAPER_CONTROLLER_DEV_MODE",
+		"SHAPER_CONTROLLER_NAMESPACE",
+	} {
+		t.Setenv(name, "")
+	}
+}
+
 func TestLoadConfig_ValidJSON(t *testing.T) {
-	// Create temporary config file
+	clearVariablesOfTheConfig(t)
 	tmpDir := t.TempDir()
 	configPath := filepath.Join(tmpDir, "config.json")
 
@@ -90,14 +104,7 @@ func TestLoadConfig_FileNotFound(t *testing.T) {
 }
 
 func TestLoadConfig_EmptyPath(t *testing.T) {
-	for _, name := range []string{
-		"SHAPER_CONTROLLER_METRICS_ADDR",
-		"SHAPER_CONTROLLER_HEALTH_ADDR",
-		"SHAPER_CONTROLLER_LEADER_ELECTION_ID",
-	} {
-		t.Setenv(name, "")
-		require.NoError(t, os.Unsetenv(name))
-	}
+	clearVariablesOfTheConfig(t)
 
 	// Load config with empty path should use defaults
 	config, err := LoadConfig("")
@@ -131,7 +138,7 @@ func TestLoadConfig_EnvironmentOverrides(t *testing.T) {
 }
 
 func TestLoadConfig_EnvironmentOverridesJSON(t *testing.T) {
-	// Create temporary config file
+	clearVariablesOfTheConfig(t)
 	tmpDir := t.TempDir()
 	configPath := filepath.Join(tmpDir, "config.json")
 
