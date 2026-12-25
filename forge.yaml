@@ -285,7 +285,7 @@ engines:
                   type: NodePort
                   nodePort: '{{ allocateOpenPort "0.0.0.0" "shaper-e2e-api" 30000 32767 }}'
                 mtlsNodePort: '{{ allocateOpenPort "0.0.0.0" "shaper-e2e-mtls" 30000 32767 }}'
-      - engine: forge://github.com/alexandremahdhaoui/testenv-vm/cmd/testenv-vm@v0.16.0
+      - engine: forge://github.com/alexandremahdhaoui/testenv-vm/cmd/testenv-vm@v0.60.0
         deferTemplates: true
         spec:
           images:
