@@ -76,7 +76,7 @@ type MockObjectRefResolver_Resolve_Call struct {
 //   - ctx context.Context
 //   - content types.Content
 //   - attributes types.IPXESelectors
-func (_e *MockObjectRefResolver_Expecter) Resolve(ctx interface{}, content interface{}, attributes interface{}) *MockObjectRefResolver_Resolve_Call {
+func (_e *MockObjectRefResolver_Expecter) Resolve(ctx any, content any, attributes any) *MockObjectRefResolver_Resolve_Call {
 	return &MockObjectRefResolver_Resolve_Call{Call: _e.mock.On("Resolve", ctx, content, attributes)}
 }
 
@@ -150,7 +150,7 @@ type MockObjectRefResolver_ResolvePaths_Call struct {
 //   - ctx context.Context
 //   - paths []*jsonpath.JSONPath
 //   - ref types.ObjectRef
-func (_e *MockObjectRefResolver_Expecter) ResolvePaths(ctx interface{}, paths interface{}, ref interface{}) *MockObjectRefResolver_ResolvePaths_Call {
+func (_e *MockObjectRefResolver_Expecter) ResolvePaths(ctx any, paths any, ref any) *MockObjectRefResolver_ResolvePaths_Call {
 	return &MockObjectRefResolver_ResolvePaths_Call{Call: _e.mock.On("ResolvePaths", ctx, paths, ref)}
 }
 

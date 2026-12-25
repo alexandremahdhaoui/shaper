@@ -12,43 +12,33 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-apiVersion: v1
 name: shaper
 artifactStorePath: .forge/artifact-store.yaml
 envFile: .envrc
 
-# ----------------------------------------------------------------------
-# -- test defines the test specifications
 test:
-  # -- verify-tags - verify all test files have build tags
   - name: lint-tags
-    runner: "go://go-lint-tags"
+    runner: forge://go-lint-tags
 
   - name: lint-licenses
-    runner: "go://go-lint-licenses"
+    runner: forge://go-lint-licenses
 
-  # Linting
   - name: lint
-    runner: go://go-lint
+    runner: forge://go-lint
 
-  # Unit tests
   - name: unit
-    runner: go://go-test
+    runner: forge://go-test
 
-  # E2E tests (requires test environment)
   - name: e2e
     testenv: alias://e2e-testenv
-    runner: go://go-test
+    runner: forge://go-test
     spec:
       timeout: "20m"
 
-# ----------------------------------------------------------------------
-# -- build defines the artifacts to build
 build:
-  # OpenAPI generation - shaper v1
   - name: generate-openapi-shaper-v1
     src: .
-    engine: alias://go-gen-openapi-with-license
+    engine: forge://go-gen-openapi
     spec:
       sourceFile: ./api/shaper.v1.yaml
       destinationDir: ./pkg/generated
@@ -59,10 +49,9 @@ build:
         enabled: true
         packageName: shaperserver
 
-  # OpenAPI generation - webhook-resolver v1
   - name: generate-openapi-shaper-webhook-resolver-v1
     src: .
-    engine: alias://go-gen-openapi-with-license
+    engine: forge://go-gen-openapi
     spec:
       sourceFile: ./api/shaper-webhook-resolver.v1.yaml
       destinationDir: ./pkg/generated
@@ -73,10 +62,9 @@ build:
         enabled: true
         packageName: resolverserver
 
-  # OpenAPI generation - webhook-transformer v1
   - name: generate-openapi-shaper-webhook-transformer-v1
     src: .
-    engine: alias://go-gen-openapi-with-license
+    engine: forge://go-gen-openapi
     spec:
       sourceFile: ./api/shaper-webhook-transformer.v1.yaml
       destinationDir: ./pkg/generated
@@ -87,157 +75,118 @@ build:
         enabled: true
         packageName: transformerserver
 
-  # Convenience target to run all code generation in sequence
-  - name: generate-all
+  - name: add-license-headers
     src: .
-    engine: alias://generate-all
+    engine: forge://generic-builder
+    spec:
+      command: bash
+      args:
+        - ./hack/add-license-headers.sh
 
-  # Code quality
+  - name: go-mod-tidy
+    src: .
+    engine: forge://generic-builder
+    spec:
+      command: go
+      args:
+        - mod
+        - tidy
+
+  - name: generate-deepcopy
+    src: .
+    engine: forge://generic-builder
+    spec:
+      command: go
+      args:
+        - run
+        - sigs.k8s.io/controller-tools/cmd/controller-gen@v0.19.0
+        - object:headerFile=./hack/boilerplate.go.txt
+        - &controllerGenPaths "paths=./cmd/shaper-api/...;./cmd/shaper-controller/...;./cmd/shaper-tftp/...;./cmd/shaper-webhook/...;./internal/...;./pkg/constants/...;./pkg/execcontext/...;./pkg/generated/...;./pkg/v1alpha1/..."
+
+  - name: generate-crds
+    src: .
+    engine: forge://generic-builder
+    spec:
+      command: go
+      args:
+        - run
+        - sigs.k8s.io/controller-tools/cmd/controller-gen@v0.19.0
+        - *controllerGenPaths
+        - crd:generateEmbeddedObjectMeta=true
+        - output:crd:artifacts:config=charts/shaper-crds/templates/crds
+
+  - name: generate-rbac
+    src: .
+    engine: forge://generic-builder
+    spec:
+      command: go
+      args:
+        - run
+        - sigs.k8s.io/controller-tools/cmd/controller-gen@v0.19.0
+        - *controllerGenPaths
+        - rbac:roleName=shaper
+        - output:rbac:dir=charts/shaper/templates/rbac
+
+  - name: generate-webhooks
+    src: .
+    engine: forge://generic-builder
+    spec:
+      command: go
+      args:
+        - run
+        - sigs.k8s.io/controller-tools/cmd/controller-gen@v0.19.0
+        - *controllerGenPaths
+        - rbac:roleName=shaper-webhook
+        - webhook
+        - output:rbac:dir=charts/shaper-webhooks/templates
+        - output:webhook:dir=charts/shaper-webhooks/templates
+
+  - name: generate-mocks
+    src: .
+    engine: forge://go-gen-mocks
+
   - name: format
     src: .
-    engine: go://go-format
+    engine: forge://go-format
 
-  # Binaries (require generation to be complete)
   - name: shaper-api
     src: ./cmd/shaper-api
     dest: ./build/bin
-    engine: go://go-build
+    engine: forge://go-build
 
   - name: shaper-controller
     src: ./cmd/shaper-controller
     dest: ./build/bin
-    engine: go://go-build
+    engine: forge://go-build
 
   - name: shaper-tftp
     src: ./cmd/shaper-tftp
     dest: ./build/bin
-    engine: go://go-build
+    engine: forge://go-build
 
   - name: shaper-webhook
     src: ./cmd/shaper-webhook
     dest: ./build/bin
-    engine: go://go-build
+    engine: forge://go-build
 
-  # Containers (require binaries to be built)
   - name: shaper-api
     src: ./containers/shaper-api/Containerfile
-    engine: go://container-build
-    spec:
-      dependsOn:
-        - engine: go://go-dependency-detector
-          spec:
-            filepath: ./cmd/shaper-api/main.go
-            funcName: main
+    engine: forge://container-build
 
   - name: shaper-controller
     src: ./containers/shaper-controller/Containerfile
-    engine: go://container-build
-    spec:
-      dependsOn:
-        - engine: go://go-dependency-detector
-          spec:
-            filepath: ./cmd/shaper-controller/main.go
-            funcName: main
+    engine: forge://container-build
 
   - name: shaper-webhook
     src: ./containers/shaper-webhook/Containerfile
-    engine: go://container-build
-    spec:
-      dependsOn:
-        - engine: go://go-dependency-detector
-          spec:
-            filepath: ./cmd/shaper-webhook/main.go
-            funcName: main
+    engine: forge://container-build
 
-# ----------------------------------------------------------------------
-# -- engines defines reusable build engines with custom configurations
 engines:
-  # OpenAPI generation with license headers
-  - alias: go-gen-openapi-with-license
-    type: builder
-    builder:
-      - engine: go://go-gen-openapi
-      - engine: go://generic-builder
-        spec:
-          command: "bash"
-          args: ["./hack/add-license-headers.sh"]
-
-  # Module management
-  - alias: go-mod-tidy
-    type: builder
-    builder:
-      - engine: go://generic-builder
-        spec:
-          command: "go"
-          args: ["mod", "tidy"]
-
-  - alias: generate-all
-    type: builder
-    builder:
-      # OpenAPI generation - call BuildSpecs
-      - engine: go://generic-builder
-        spec:
-          command: "forge"
-          args: ["build", "generate-openapi-shaper-v1"]
-      - engine: go://generic-builder
-        spec:
-          command: "forge"
-          args: ["build", "generate-openapi-shaper-webhook-resolver-v1"]
-      - engine: go://generic-builder
-        spec:
-          command: "forge"
-          args: ["build", "generate-openapi-shaper-webhook-transformer-v1"]
-      # Add license headers to oapi-codegen generated files
-      - engine: go://generic-builder
-        spec:
-          command: "bash"
-          args: ["./hack/add-license-headers.sh"]
-      - engine: go://generic-builder
-        spec:
-          command: "go"
-          args: ["mod", "tidy"]
-      - engine: go://generic-builder
-        spec:
-          command: "go"
-          args: ["run", "sigs.k8s.io/controller-tools/cmd/controller-gen@v0.19.0", "object:headerFile=./hack/boilerplate.go.txt", "paths=./cmd/shaper-api/...;./cmd/shaper-controller/...;./cmd/shaper-tftp/...;./cmd/shaper-webhook/...;./internal/...;./pkg/cloudinit/...;./pkg/constants/...;./pkg/execcontext/...;./pkg/generated/...;./pkg/network/...;./pkg/v1alpha1/..."]
-      - engine: go://generic-builder
-        spec:
-          command: "go"
-          args: ["run", "sigs.k8s.io/controller-tools/cmd/controller-gen@v0.19.0", "paths=./cmd/shaper-api/...;./cmd/shaper-controller/...;./cmd/shaper-tftp/...;./cmd/shaper-webhook/...;./internal/...;./pkg/cloudinit/...;./pkg/constants/...;./pkg/execcontext/...;./pkg/generated/...;./pkg/network/...;./pkg/v1alpha1/...", "crd:generateEmbeddedObjectMeta=true", "output:crd:artifacts:config=charts/shaper-crds/templates/crds"]
-      - engine: go://generic-builder
-        spec:
-          command: "go"
-          args: ["run", "sigs.k8s.io/controller-tools/cmd/controller-gen@v0.19.0", "paths=./cmd/shaper-api/...;./cmd/shaper-controller/...;./cmd/shaper-tftp/...;./cmd/shaper-webhook/...;./internal/...;./pkg/cloudinit/...;./pkg/constants/...;./pkg/execcontext/...;./pkg/generated/...;./pkg/network/...;./pkg/v1alpha1/...", "rbac:roleName=shaper", "output:rbac:dir=charts/shaper/templates/rbac"]
-      - engine: go://generic-builder
-        spec:
-          command: "go"
-          args: ["run", "sigs.k8s.io/controller-tools/cmd/controller-gen@v0.19.0", "paths=./cmd/shaper-api/...;./cmd/shaper-controller/...;./cmd/shaper-tftp/...;./cmd/shaper-webhook/...;./internal/...;./pkg/cloudinit/...;./pkg/constants/...;./pkg/execcontext/...;./pkg/generated/...;./pkg/network/...;./pkg/v1alpha1/...", "rbac:roleName=shaper-webhook", "webhook", "output:rbac:dir=charts/shaper-webhooks/templates", "output:webhook:dir=charts/shaper-webhooks/templates"]
-      - engine: go://generic-builder
-        spec:
-          command: "go"
-          args: ["generate", "./..."]
-      - engine: go://generic-builder
-        spec:
-          command: "rm"
-          args: ["-rf", "./internal/util/mocks"]
-      - engine: go://go-gen-mocks
-
-  - alias: e2e-test
-    type: test-runner
-    testRunner:
-      - engine: go://generic-test-runner
-        spec:
-          command: "./test/e2e/main.sh"
-          args: ["full-test"]
-          env:
-            CGO_ENABLED: "1"
-
-  # E2E test environment (shared with integration tests)
   - alias: e2e-testenv
     type: testenv
     testenv:
-      - engine: go://testenv-kind
-      - engine: go://testenv-lcr
+      - engine: forge://testenv-kind
+      - engine: forge://testenv-lcr
         spec:
           enabled: true
           namespace: testenv-lcr
@@ -249,7 +198,7 @@ engines:
             - name: local://shaper-api:latest
             - name: local://shaper-controller:latest
             - name: local://shaper-webhook:latest
-      - engine: go://testenv-helm-install
+      - engine: forge://testenv-helm-install
         spec:
           charts:
             - name: shaper-crds
@@ -312,15 +261,10 @@ engines:
                 service:
                   type: NodePort
                   nodePort: '{{ allocateOpenPort "0.0.0.0" "shaper-e2e-api" 30000 32767 }}'
-                # Pre-allocate mTLS NodePort for e2e tests (value unused by chart, but
-                # the allocateOpenPort call registers it as PORTALLOC_SHAPER_E2E_MTLS).
                 mtlsNodePort: '{{ allocateOpenPort "0.0.0.0" "shaper-e2e-mtls" 30000 32767 }}'
-      # VM infrastructure for E2E testing
-      - engine: go://github.com/alexandremahdhaoui/testenv-vm/cmd/testenv-vm@v0.13.0
+      - engine: forge://github.com/alexandremahdhaoui/testenv-vm/cmd/testenv-vm@v0.15.1-0.20261224233718-62600df793c5
         deferTemplates: true
         spec:
-          # Use /tmp for state directory so libvirt can access disk images
-          stateDir: /tmp/shaper-testenv-vm
           images:
             - name: dnsmasq-base
               spec:
@@ -351,9 +295,8 @@ engines:
                     - "apt-get clean && rm -rf /var/lib/apt/lists/*"
           providers:
             - name: libvirt
-              engine: go://github.com/alexandremahdhaoui/testenv-vm/cmd/providers/testenv-vm-provider-libvirt@v0.13.0
+              engine: go://github.com/alexandremahdhaoui/testenv-vm/cmd/providers/testenv-vm-provider-libvirt@v0.15.1-0.20261224233718-62600df793c5
               default: true
-              spec: {}
 
           keys:
             - name: VmSsh
@@ -367,7 +310,6 @@ engines:
               provider: libvirt
               spec:
                 cidr: "192.168.100.0/24"
-                # Disable libvirt's built-in DHCP so dnsmasq can provide DHCP with PXE options
                 dhcp:
                   enabled: false
 
@@ -383,7 +325,6 @@ engines:
                   size: 5G
                 cloudInit:
                   hostname: dnsmasq-server
-                  # Static network config - applied before any cloud-init modules run
                   networkConfig:
                     ethernets:
                       - name: ens2
@@ -394,10 +335,6 @@ engines:
                           addresses:
                             - "8.8.8.8"
                   writeFiles:
-                    # Write dnsmasq config to /tmp first; cloud-init's write_files
-                    # runs BEFORE packages, so apt install dnsmasq would overwrite
-                    # /etc/dnsmasq.conf with the package default. We copy it in
-                    # runcmd (which runs AFTER packages) before restarting dnsmasq.
                     - path: /tmp/dnsmasq.conf
                       content: |
                         interface=ens2
@@ -411,12 +348,6 @@ engines:
                         address=/shaper-api.local/192.168.100.1
                         enable-tftp
                         tftp-root=/var/lib/tftpboot
-                        # Always serve the custom iPXE binary via TFTP to ALL PXE clients.
-                        # QEMU's built-in iPXE ROM (v1.21.1) does NOT resolve ${uuid} from
-                        # SMBIOS tables, so we must chainload our custom-compiled iPXE which
-                        # does resolve ${uuid} correctly. The embedded script in undionly.kpxe
-                        # calls 'dhcp' (not 'autoboot'), so it configures networking without
-                        # re-triggering TFTP boot — no infinite chainloading loop.
                         dhcp-boot=undionly.kpxe,,192.168.100.2
                         log-dhcp
                       permissions: "0644"
@@ -440,7 +371,8 @@ engines:
                       sshAuthorizedKeys:
                         - "{{ .Keys.VmSsh.PublicKey }}"
                 boot:
-                  order: [hd]
+                  order:
+                    - hd
                   firmware: bios
                 readiness:
                   ssh:
@@ -453,6 +385,8 @@ engines:
                     timeout: "10m"
 
             - name: PxeClient
+              dependsOn:
+                - DnsmasqServer
               provider: libvirt
               spec:
                 memory: 2048
@@ -461,7 +395,8 @@ engines:
                 disk:
                   size: 1G
                 boot:
-                  order: [network]
+                  order:
+                    - network
                   firmware: bios
                 readiness:
                   ssh:

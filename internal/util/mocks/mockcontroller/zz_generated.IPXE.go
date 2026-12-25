@@ -120,7 +120,7 @@ type MockIPXE_FindProfileAndRender_Call struct {
 // FindProfileAndRender is a helper method to define mock.On call
 //   - ctx context.Context
 //   - selectors types.IPXESelectors
-func (_e *MockIPXE_Expecter) FindProfileAndRender(ctx interface{}, selectors interface{}) *MockIPXE_FindProfileAndRender_Call {
+func (_e *MockIPXE_Expecter) FindProfileAndRender(ctx any, selectors any) *MockIPXE_FindProfileAndRender_Call {
 	return &MockIPXE_FindProfileAndRender_Call{Call: _e.mock.On("FindProfileAndRender", ctx, selectors)}
 }
 

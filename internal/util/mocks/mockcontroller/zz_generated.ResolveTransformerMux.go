@@ -76,7 +76,7 @@ type MockResolveTransformerMux_ResolveAndTransform_Call struct {
 //   - ctx context.Context
 //   - content types.Content
 //   - selectors types.IPXESelectors
-func (_e *MockResolveTransformerMux_Expecter) ResolveAndTransform(ctx interface{}, content interface{}, selectors interface{}) *MockResolveTransformerMux_ResolveAndTransform_Call {
+func (_e *MockResolveTransformerMux_Expecter) ResolveAndTransform(ctx any, content any, selectors any) *MockResolveTransformerMux_ResolveAndTransform_Call {
 	return &MockResolveTransformerMux_ResolveAndTransform_Call{Call: _e.mock.On("ResolveAndTransform", ctx, content, selectors)}
 }
 
@@ -116,11 +116,11 @@ func (_c *MockResolveTransformerMux_ResolveAndTransform_Call) RunAndReturn(run f
 // ResolveAndTransformBatch provides a mock function for the type MockResolveTransformerMux
 func (_mock *MockResolveTransformerMux) ResolveAndTransformBatch(ctx context.Context, batch map[string]types.Content, selectors types.IPXESelectors, options ...controller.ResolveTransformBatchOption) (map[string][]byte, error) {
 	// controller.ResolveTransformBatchOption
-	_va := make([]interface{}, len(options))
+	_va := make([]any, len(options))
 	for _i := range options {
 		_va[_i] = options[_i]
 	}
-	var _ca []interface{}
+	var _ca []any
 	_ca = append(_ca, ctx, batch, selectors)
 	_ca = append(_ca, _va...)
 	ret := _mock.Called(_ca...)
@@ -159,9 +159,9 @@ type MockResolveTransformerMux_ResolveAndTransformBatch_Call struct {
 //   - batch map[string]types.Content
 //   - selectors types.IPXESelectors
 //   - options ...controller.ResolveTransformBatchOption
-func (_e *MockResolveTransformerMux_Expecter) ResolveAndTransformBatch(ctx interface{}, batch interface{}, selectors interface{}, options ...interface{}) *MockResolveTransformerMux_ResolveAndTransformBatch_Call {
+func (_e *MockResolveTransformerMux_Expecter) ResolveAndTransformBatch(ctx any, batch any, selectors any, options ...any) *MockResolveTransformerMux_ResolveAndTransformBatch_Call {
 	return &MockResolveTransformerMux_ResolveAndTransformBatch_Call{Call: _e.mock.On("ResolveAndTransformBatch",
-		append([]interface{}{ctx, batch, selectors}, options...)...)}
+		append([]any{ctx, batch, selectors}, options...)...)}
 }
 
 func (_c *MockResolveTransformerMux_ResolveAndTransformBatch_Call) Run(run func(ctx context.Context, batch map[string]types.Content, selectors types.IPXESelectors, options ...controller.ResolveTransformBatchOption)) *MockResolveTransformerMux_ResolveAndTransformBatch_Call {

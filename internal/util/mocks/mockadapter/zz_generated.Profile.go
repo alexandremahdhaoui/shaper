@@ -73,7 +73,7 @@ type MockProfile_Get_Call struct {
 // Get is a helper method to define mock.On call
 //   - ctx context.Context
 //   - name string
-func (_e *MockProfile_Expecter) Get(ctx interface{}, name interface{}) *MockProfile_Get_Call {
+func (_e *MockProfile_Expecter) Get(ctx any, name any) *MockProfile_Get_Call {
 	return &MockProfile_Get_Call{Call: _e.mock.On("Get", ctx, name)}
 }
 
@@ -140,7 +140,7 @@ type MockProfile_GetInNamespace_Call struct {
 //   - ctx context.Context
 //   - name string
 //   - namespace string
-func (_e *MockProfile_Expecter) GetInNamespace(ctx interface{}, name interface{}, namespace interface{}) *MockProfile_GetInNamespace_Call {
+func (_e *MockProfile_Expecter) GetInNamespace(ctx any, name any, namespace any) *MockProfile_GetInNamespace_Call {
 	return &MockProfile_GetInNamespace_Call{Call: _e.mock.On("GetInNamespace", ctx, name, namespace)}
 }
 
@@ -213,7 +213,7 @@ type MockProfile_ListByContentID_Call struct {
 // ListByContentID is a helper method to define mock.On call
 //   - ctx context.Context
 //   - configID uuid.UUID
-func (_e *MockProfile_Expecter) ListByContentID(ctx interface{}, configID interface{}) *MockProfile_ListByContentID_Call {
+func (_e *MockProfile_Expecter) ListByContentID(ctx any, configID any) *MockProfile_ListByContentID_Call {
 	return &MockProfile_ListByContentID_Call{Call: _e.mock.On("ListByContentID", ctx, configID)}
 }
 

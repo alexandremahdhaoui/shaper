@@ -22,7 +22,18 @@ forge test list-env e2e        # List environments
 forge test delete-env e2e ID   # Delete by ID
 ```
 
+## Why is the test environment built this way?
+
+- The DHCP server of libvirt is off, because the VM `DnsmasqServer` answers DHCP with the PXE options.
+- `PxeClient` names `DnsmasqServer` in `dependsOn`, because it boots from this server.
+- Cloud-init writes `dnsmasq.conf` to `/tmp` first. The package dnsmasq would replace a file that already stands in `/etc`.
+- Dnsmasq always serves its own `undionly.kpxe`, because the iPXE ROM of QEMU leaves `${uuid}` empty. The script inside calls `dhcp` and not `autoboot`, so iPXE never loads itself again without end.
+- `mtlsNodePort` only reserves a free port. The mTLS test reads it from `PORTALLOC_SHAPER_E2E_MTLS`.
+
 ## How to debug?
+
+**Q: `virt-customize` fails with "supermin exited with error status 1"?**
+A: Your user cannot read a kernel in `/boot`. Unpack the packages `linux-image-<version>` and `linux-modules-<version>` into a directory, then name them in `.envrc` with `SUPERMIN_KERNEL`, `SUPERMIN_KERNEL_VERSION` and `SUPERMIN_MODULES`.
 
 **Q: Permission denied for libvirt?**
 A: Add user to group: `sudo usermod -aG libvirt $USER`

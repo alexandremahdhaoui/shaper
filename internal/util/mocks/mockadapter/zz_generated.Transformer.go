@@ -76,7 +76,7 @@ type MockTransformer_Transform_Call struct {
 //   - cfg types.TransformerConfig
 //   - content []byte
 //   - selectors types.IPXESelectors
-func (_e *MockTransformer_Expecter) Transform(ctx interface{}, cfg interface{}, content interface{}, selectors interface{}) *MockTransformer_Transform_Call {
+func (_e *MockTransformer_Expecter) Transform(ctx any, cfg any, content any, selectors any) *MockTransformer_Transform_Call {
 	return &MockTransformer_Transform_Call{Call: _e.mock.On("Transform", ctx, cfg, content, selectors)}
 }
 

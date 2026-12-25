@@ -75,7 +75,7 @@ type MockResolver_Resolve_Call struct {
 //   - ctx context.Context
 //   - content types.Content
 //   - attributes types.IPXESelectors
-func (_e *MockResolver_Expecter) Resolve(ctx interface{}, content interface{}, attributes interface{}) *MockResolver_Resolve_Call {
+func (_e *MockResolver_Expecter) Resolve(ctx any, content any, attributes any) *MockResolver_Resolve_Call {
 	return &MockResolver_Resolve_Call{Call: _e.mock.On("Resolve", ctx, content, attributes)}
 }
 

@@ -76,7 +76,7 @@ type MockContent_GetByID_Call struct {
 //   - ctx context.Context
 //   - contentID uuid.UUID
 //   - attributes types.IPXESelectors
-func (_e *MockContent_Expecter) GetByID(ctx interface{}, contentID interface{}, attributes interface{}) *MockContent_GetByID_Call {
+func (_e *MockContent_Expecter) GetByID(ctx any, contentID any, attributes any) *MockContent_GetByID_Call {
 	return &MockContent_GetByID_Call{Call: _e.mock.On("GetByID", ctx, contentID, attributes)}
 }
 

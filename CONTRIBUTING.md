@@ -99,7 +99,7 @@ See [test/e2e/README.md](./test/e2e/README.md) for detailed e2e test documentati
 **Code generation (run after changing OpenAPI specs or CRD types):**
 
 ```bash
-forge build generate-all       # OpenAPI clients/servers, CRDs, RBAC, mocks
+forge build                    # OpenAPI clients/servers, CRDs, RBAC, mocks, programs, images
 ```
 
 Stale generated files fail the `modified-files` CI check.
@@ -117,7 +117,7 @@ shaper/
 ├── examples/       # Example configurations for binaries
 ├── hack/           # Build scripts, license boilerplate
 ├── internal/       # Internal packages (adapters, controllers, drivers, utilities)
-├── pkg/            # Public packages (API types, generated clients, networking)
+├── pkg/            # Public packages (API types, generated clients, e2e helpers)
 ├── test/           # Test suites (unit, e2e)
 └── forge.yaml      # Build and test configuration
 ```
@@ -144,11 +144,9 @@ shaper/
 
 | Package | Purpose |
 |---------|---------|
-| `cloudinit` | Cloud-init configuration builders for VM user data |
 | `constants` | Shared context keys used across packages |
 | `execcontext` | Execution context abstraction for command wrapping (e.g., sudo) |
 | `generated` | Auto-generated OpenAPI client/server code (6 sub-packages) |
-| `network` | Linux networking: bridges, dnsmasq, libvirt networks |
 | `test` | Shared e2e test helpers and boot test infrastructure |
 | `v1alpha1` | Kubernetes API types for Profile and Assignment CRDs |
 
@@ -178,18 +176,17 @@ shaper/
 
 Shaper builds and tests through [forge](https://github.com/alexandremahdhaoui/forge) engines defined in `forge.yaml`.
 
-Custom engines chain built-in forge engines under the `engines:` section. Example from `forge.yaml`:
+A step that forge has no engine for runs a command through `generic-builder`. Example from `forge.yaml`:
 
 ```yaml
-engines:
-  - alias: go-gen-openapi-with-license
-    type: builder
-    builder:
-      - engine: go://go-gen-openapi
-      - engine: go://generic-builder
-        spec:
-          command: "bash"
-          args: ["./hack/add-license-headers.sh"]
+build:
+  - name: add-license-headers
+    src: .
+    engine: forge://generic-builder
+    spec:
+      command: bash
+      args:
+        - ./hack/add-license-headers.sh
 ```
 
 See the [forge documentation](https://github.com/alexandremahdhaoui/forge) for engine types and configuration.
@@ -200,7 +197,7 @@ See the [forge documentation](https://github.com/alexandremahdhaoui/forge) for e
 
 **License headers:** Every `.go` file requires the Apache 2.0 header from `hack/boilerplate.go.txt`. The `lint-licenses` stage enforces this.
 
-**Generated files:** Run `forge build generate-all` after changing `api/*.yaml` or `pkg/v1alpha1/` types. Do not edit files under `pkg/generated/` or `internal/util/mocks/` by hand.
+**Generated files:** Run `forge build` after changing `api/*.yaml` or `pkg/v1alpha1/` types. Do not edit files under `pkg/generated/` or `internal/util/mocks/` by hand.
 
 **Formatting:** Run `forge build format` before committing. CI blocks merges on lint failures.
 

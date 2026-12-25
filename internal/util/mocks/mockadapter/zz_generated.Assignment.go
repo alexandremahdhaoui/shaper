@@ -72,7 +72,7 @@ type MockAssignment_FindBySelectors_Call struct {
 // FindBySelectors is a helper method to define mock.On call
 //   - ctx context.Context
 //   - selectors types.IPXESelectors
-func (_e *MockAssignment_Expecter) FindBySelectors(ctx interface{}, selectors interface{}) *MockAssignment_FindBySelectors_Call {
+func (_e *MockAssignment_Expecter) FindBySelectors(ctx any, selectors any) *MockAssignment_FindBySelectors_Call {
 	return &MockAssignment_FindBySelectors_Call{Call: _e.mock.On("FindBySelectors", ctx, selectors)}
 }
 
@@ -138,7 +138,7 @@ type MockAssignment_FindDefaultByBuildarch_Call struct {
 // FindDefaultByBuildarch is a helper method to define mock.On call
 //   - ctx context.Context
 //   - buildarch string
-func (_e *MockAssignment_Expecter) FindDefaultByBuildarch(ctx interface{}, buildarch interface{}) *MockAssignment_FindDefaultByBuildarch_Call {
+func (_e *MockAssignment_Expecter) FindDefaultByBuildarch(ctx any, buildarch any) *MockAssignment_FindDefaultByBuildarch_Call {
 	return &MockAssignment_FindDefaultByBuildarch_Call{Call: _e.mock.On("FindDefaultByBuildarch", ctx, buildarch)}
 }
 
