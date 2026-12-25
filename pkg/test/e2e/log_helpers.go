@@ -176,7 +176,7 @@ func waitForLog[T any](
 		logs, err := GetPodLogs(ctx, kubeconfig, namespace, podName, since)
 		if err == nil {
 			var found *T
-			if found, err = find(logs); err == nil {
+			if found, err = find(entriesSince(logs, since)); err == nil {
 				return found, nil
 			}
 		}
@@ -186,6 +186,19 @@ func waitForLog[T any](
 	}
 
 	return nil, fmt.Errorf("timeout after %v reading the logs of pod %s: %w", timeout, podName, lastErr)
+}
+
+func entriesSince(logs string, since time.Time) string {
+	var entries strings.Builder
+	for line := range strings.Lines(logs) {
+		var entry struct {
+			Time time.Time `json:"time"`
+		}
+		if json.Unmarshal([]byte(line), &entry) == nil && !entry.Time.Before(since) {
+			entries.WriteString(line)
+		}
+	}
+	return entries.String()
 }
 
 func FindIPXERequest(logs, clientIP string) (*IPXERequestLog, error) {

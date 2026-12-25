@@ -64,6 +64,8 @@ var (
 	ErrPortForwardStart    = errors.New("failed to start port-forward")
 	ErrPortForwardNotReady = errors.New("port-forward not ready")
 	ErrContentFetch        = errors.New("failed to fetch content")
+
+	errPortForwardStopped = errors.New("port-forward stopped")
 )
 
 type PortForward struct {
@@ -73,14 +75,23 @@ type PortForward struct {
 	Port   int
 	URL    string
 
-	args   []string
-	stopCh chan struct{}
-	doneCh chan struct{}
-	stderr io.Writer
+	args         []string
+	shortestWait time.Duration
+	stopCh       chan struct{}
+	doneCh       chan struct{}
+	stderr       io.Writer
 }
 
 func startPortForward(kubeconfig, scheme, listenAddr string, localPort, servicePort int) (*PortForward, error) {
-	pf := &PortForward{
+	pf := newPortForward(kubeconfig, scheme, listenAddr, localPort, servicePort)
+	if err := pf.start(); err != nil {
+		return nil, errors.Join(ErrPortForwardStart, err)
+	}
+	return pf, nil
+}
+
+func newPortForward(kubeconfig, scheme, listenAddr string, localPort, servicePort int) *PortForward {
+	return &PortForward{
 		Port: localPort,
 		URL:  fmt.Sprintf("%s://%s:%d", scheme, listenAddr, localPort),
 		args: []string{
@@ -91,20 +102,28 @@ func startPortForward(kubeconfig, scheme, listenAddr string, localPort, serviceP
 			"svc/shaper-api",
 			fmt.Sprintf("%d:%d", localPort, servicePort),
 		},
-		stopCh: make(chan struct{}),
-		doneCh: make(chan struct{}),
-		stderr: os.Stderr,
+		shortestWait: 2 * time.Second,
+		stopCh:       make(chan struct{}),
+		doneCh:       make(chan struct{}),
+		stderr:       os.Stderr,
 	}
+}
+
+func (pf *PortForward) start() error {
 	if err := pf.startKubectl(); err != nil {
-		return nil, errors.Join(ErrPortForwardStart, err)
+		return err
 	}
 	go pf.restartWhenKubectlEnds()
-	return pf, nil
+	return nil
 }
 
 func (pf *PortForward) startKubectl() error {
 	pf.mu.Lock()
 	defer pf.mu.Unlock()
+
+	if pf.isStopped() {
+		return errPortForwardStopped
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cmd := exec.CommandContext(ctx, "kubectl", pf.args...)
@@ -119,14 +138,20 @@ func (pf *PortForward) startKubectl() error {
 	return nil
 }
 
-func (pf *PortForward) Stop() {
+func (pf *PortForward) isStopped() bool {
 	select {
 	case <-pf.stopCh:
+		return true
 	default:
+		return false
+	}
+}
+
+func (pf *PortForward) Stop() {
+	pf.mu.Lock()
+	if !pf.isStopped() {
 		close(pf.stopCh)
 	}
-
-	pf.mu.Lock()
 	pf.cancel()
 	pf.mu.Unlock()
 
@@ -136,17 +161,16 @@ func (pf *PortForward) Stop() {
 func (pf *PortForward) restartWhenKubectlEnds() {
 	defer close(pf.doneCh)
 	const (
-		minBackoff      = 2 * time.Second
 		maxBackoff      = 30 * time.Second
 		stableThreshold = 30 * time.Second
 	)
-	backoff := minBackoff
+	backoff := pf.shortestWait
 
 	for {
 		startedAt := time.Now()
 		_ = pf.cmd.Wait()
 		if time.Since(startedAt) >= stableThreshold {
-			backoff = minBackoff
+			backoff = pf.shortestWait
 		}
 
 		for isRunning := false; !isRunning; {
@@ -161,6 +185,9 @@ func (pf *PortForward) restartWhenKubectlEnds() {
 				_, _ = fmt.Fprintf(pf.stderr, "port-forward auto-reconnect: restarted (PID %d)\n", pf.cmd.Process.Pid)
 				isRunning = true
 				continue
+			}
+			if errors.Is(err, errPortForwardStopped) {
+				return
 			}
 			_, _ = fmt.Fprintf(pf.stderr, "port-forward auto-reconnect: %v, next attempt after %v\n", err, backoff)
 			backoff = min(backoff*2, maxBackoff)
