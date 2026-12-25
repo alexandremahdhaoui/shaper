@@ -365,6 +365,18 @@ shell`
 	t.Log("✓ Test Case 1 PASSED: Default assignment boot flow verified")
 }
 
+func moveToADirectoryThatTheTestCanDelete(t *testing.T, fileOfLibvirt string) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "shaper-e2e-")
+	require.NoError(t, err, "creating the directory of %s", fileOfLibvirt)
+	t.Cleanup(func() { require.NoError(t, os.RemoveAll(dir), "deleting %s", dir) })
+	require.NoError(t, os.Chmod(dir, 0o755), "letting libvirt read %s", dir)
+
+	moved := filepath.Join(dir, filepath.Base(fileOfLibvirt))
+	require.NoError(t, os.Rename(fileOfLibvirt, moved), "moving %s", fileOfLibvirt)
+	return moved
+}
+
 func TestMTLSIPXEBoot_E2E(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
@@ -509,6 +521,7 @@ shell`
 	}
 	isoPath, err := e2e.BuildMTLSIPXEISO(ctx, vmClient, buildParams)
 	require.NoError(t, err, "failed to build mTLS iPXE ISO")
+	isoPath = moveToADirectoryThatTheTestCanDelete(t, isoPath)
 	t.Logf("Built mTLS iPXE ISO at: %s", isoPath)
 
 	startTime := time.Now()
