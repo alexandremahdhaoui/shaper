@@ -468,7 +468,4 @@ func TestNew(t *testing.T) {
 
 	// Assert non-nil
 	assert.NotNil(t, srv)
-
-	// Assert implements interface (compile-time check)
-	var _ shaperserver.StrictServerInterface = srv
 }

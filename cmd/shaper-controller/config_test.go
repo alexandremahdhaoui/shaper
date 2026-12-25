@@ -90,10 +90,14 @@ func TestLoadConfig_FileNotFound(t *testing.T) {
 }
 
 func TestLoadConfig_EmptyPath(t *testing.T) {
-	// Clear environment variables
-	os.Unsetenv("SHAPER_CONTROLLER_METRICS_ADDR")
-	os.Unsetenv("SHAPER_CONTROLLER_HEALTH_ADDR")
-	os.Unsetenv("SHAPER_CONTROLLER_LEADER_ELECTION_ID")
+	for _, name := range []string{
+		"SHAPER_CONTROLLER_METRICS_ADDR",
+		"SHAPER_CONTROLLER_HEALTH_ADDR",
+		"SHAPER_CONTROLLER_LEADER_ELECTION_ID",
+	} {
+		t.Setenv(name, "")
+		require.NoError(t, os.Unsetenv(name))
+	}
 
 	// Load config with empty path should use defaults
 	config, err := LoadConfig("")
@@ -106,21 +110,12 @@ func TestLoadConfig_EmptyPath(t *testing.T) {
 }
 
 func TestLoadConfig_EnvironmentOverrides(t *testing.T) {
-	// Set environment variables
-	os.Setenv("SHAPER_CONTROLLER_METRICS_ADDR", ":7070")
-	os.Setenv("SHAPER_CONTROLLER_HEALTH_ADDR", ":7071")
-	os.Setenv("SHAPER_CONTROLLER_LEADER_ELECTION_ID", "env-leader")
-	os.Setenv("SHAPER_CONTROLLER_LEADER_ELECTION", "true")
-	os.Setenv("SHAPER_CONTROLLER_DEV_MODE", "yes")
-	os.Setenv("SHAPER_CONTROLLER_NAMESPACE", "env-namespace")
-	defer func() {
-		os.Unsetenv("SHAPER_CONTROLLER_METRICS_ADDR")
-		os.Unsetenv("SHAPER_CONTROLLER_HEALTH_ADDR")
-		os.Unsetenv("SHAPER_CONTROLLER_LEADER_ELECTION_ID")
-		os.Unsetenv("SHAPER_CONTROLLER_LEADER_ELECTION")
-		os.Unsetenv("SHAPER_CONTROLLER_DEV_MODE")
-		os.Unsetenv("SHAPER_CONTROLLER_NAMESPACE")
-	}()
+	t.Setenv("SHAPER_CONTROLLER_METRICS_ADDR", ":7070")
+	t.Setenv("SHAPER_CONTROLLER_HEALTH_ADDR", ":7071")
+	t.Setenv("SHAPER_CONTROLLER_LEADER_ELECTION_ID", "env-leader")
+	t.Setenv("SHAPER_CONTROLLER_LEADER_ELECTION", "true")
+	t.Setenv("SHAPER_CONTROLLER_DEV_MODE", "yes")
+	t.Setenv("SHAPER_CONTROLLER_NAMESPACE", "env-namespace")
 
 	// Load config with empty path (env vars only)
 	config, err := LoadConfig("")
@@ -148,9 +143,7 @@ func TestLoadConfig_EnvironmentOverridesJSON(t *testing.T) {
 	err := os.WriteFile(configPath, []byte(configContent), 0o600)
 	require.NoError(t, err)
 
-	// Set environment variables that should override JSON
-	os.Setenv("SHAPER_CONTROLLER_METRICS_ADDR", ":7070")
-	defer os.Unsetenv("SHAPER_CONTROLLER_METRICS_ADDR")
+	t.Setenv("SHAPER_CONTROLLER_METRICS_ADDR", ":7070")
 
 	// Load config - env should override JSON
 	config, err := LoadConfig(configPath)

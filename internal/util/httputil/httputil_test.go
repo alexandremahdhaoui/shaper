@@ -36,7 +36,8 @@ func TestBasicAuth_ValidCredentials(t *testing.T) {
 	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		nextCalled = true
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("success"))
+		_, err := w.Write([]byte("success"))
+		assert.NoError(t, err)
 	})
 
 	// Create validator that accepts specific credentials

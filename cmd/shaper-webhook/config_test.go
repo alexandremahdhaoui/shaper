@@ -119,7 +119,7 @@ metricsServer:
 			t.Setenv(ConfigPathEnvKey, configPath)
 
 			// Load config
-			config, err := loadConfig(nil)
+			config, err := loadConfig(t.Context())
 
 			if tt.expectError {
 				assert.Error(t, err)
@@ -153,10 +153,10 @@ metricsServer:
 }
 
 func TestLoadConfig_MissingEnvVar(t *testing.T) {
-	// Unset environment variable
-	os.Unsetenv(ConfigPathEnvKey)
+	t.Setenv(ConfigPathEnvKey, "")
+	require.NoError(t, os.Unsetenv(ConfigPathEnvKey))
 
-	config, err := loadConfig(nil)
+	config, err := loadConfig(t.Context())
 
 	assert.Error(t, err)
 	assert.Nil(t, config)
@@ -166,7 +166,7 @@ func TestLoadConfig_MissingEnvVar(t *testing.T) {
 func TestLoadConfig_NonExistentFile(t *testing.T) {
 	t.Setenv(ConfigPathEnvKey, "/non/existent/path/config.yaml")
 
-	config, err := loadConfig(nil)
+	config, err := loadConfig(t.Context())
 
 	assert.Error(t, err)
 	assert.Nil(t, config)
@@ -180,7 +180,7 @@ func TestLoadConfig_InvalidYAML(t *testing.T) {
 
 	t.Setenv(ConfigPathEnvKey, configPath)
 
-	config, err := loadConfig(nil)
+	config, err := loadConfig(t.Context())
 
 	assert.Error(t, err)
 	assert.Nil(t, config)

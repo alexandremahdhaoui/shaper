@@ -63,13 +63,13 @@ func firstPathOfEachResource(t *testing.T, namespace string) []string {
 		resource := filepath.Base(r.URL.Path)
 		switch {
 		case r.URL.Path == "/api":
-			fmt.Fprint(w, `{"kind":"APIVersions","versions":["v1"]}`)
+			_, _ = fmt.Fprint(w, `{"kind":"APIVersions","versions":["v1"]}`)
 		case r.URL.Path == "/apis":
-			fmt.Fprint(w, `{"kind":"APIGroupList","apiVersion":"v1","groups":[{"name":"shaper.amahdha.com",
+			_, _ = fmt.Fprint(w, `{"kind":"APIGroupList","apiVersion":"v1","groups":[{"name":"shaper.amahdha.com",
 				"versions":[{"groupVersion":"shaper.amahdha.com/v1alpha1","version":"v1alpha1"}],
 				"preferredVersion":{"groupVersion":"shaper.amahdha.com/v1alpha1","version":"v1alpha1"}}]}`)
 		case r.URL.Path == shaperAPI:
-			fmt.Fprint(w, `{"kind":"APIResourceList","apiVersion":"v1","groupVersion":"shaper.amahdha.com/v1alpha1","resources":[
+			_, _ = fmt.Fprint(w, `{"kind":"APIResourceList","apiVersion":"v1","groupVersion":"shaper.amahdha.com/v1alpha1","resources":[
 				{"name":"assignments","singularName":"assignment","namespaced":true,"kind":"Assignment","verbs":["list","watch"]},
 				{"name":"profiles","singularName":"profile","namespaced":true,"kind":"Profile","verbs":["list","watch"]}]}`)
 		case resource != "assignments" && resource != "profiles":
@@ -81,7 +81,7 @@ func firstPathOfEachResource(t *testing.T, namespace string) []string {
 				return
 			}
 			kind := map[string]string{"assignments": "AssignmentList", "profiles": "ProfileList"}[resource]
-			fmt.Fprintf(w, `{"kind":%q,"apiVersion":"shaper.amahdha.com/v1alpha1","metadata":{"resourceVersion":"1"},"items":[]}`, kind)
+			_, _ = fmt.Fprintf(w, `{"kind":%q,"apiVersion":"shaper.amahdha.com/v1alpha1","metadata":{"resourceVersion":"1"},"items":[]}`, kind)
 		}
 	}))
 	t.Cleanup(kubernetes.Close)

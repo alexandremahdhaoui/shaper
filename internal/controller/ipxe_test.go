@@ -225,9 +225,7 @@ func TestIPXE_FindProfileAndRender(t *testing.T) {
 				),
 			}
 
-			expected := []byte(
-				fmt.Sprintf("this is the default profile with an additional content"),
-			)
+			expected := []byte("this is the default profile with an additional content")
 
 			expectedDefaultAssignment := types.Assignment{
 				Name:        "a-default-assignment",

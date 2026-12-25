@@ -59,7 +59,7 @@ func TestInlineResolver(t *testing.T) {
 		content := types.Content{Inline: string(expected)}
 		ipxeSelectors := types.IPXESelectors{}
 
-		out, err := resolver.Resolve(nil, content, ipxeSelectors)
+		out, err := resolver.Resolve(t.Context(), content, ipxeSelectors)
 		assert.NoError(t, err)
 		assert.Equal(t, expected, out)
 	})
