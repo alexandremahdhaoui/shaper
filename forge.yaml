@@ -172,14 +172,32 @@ build:
   - name: shaper-api
     src: ./containers/shaper-api/Containerfile
     engine: forge://container-build
+    spec:
+      dependsOn:
+        - engine: forge://go-dependency-detector
+          spec:
+            filePath: ./cmd/shaper-api/main.go
+            funcName: main
 
   - name: shaper-controller
     src: ./containers/shaper-controller/Containerfile
     engine: forge://container-build
+    spec:
+      dependsOn:
+        - engine: forge://go-dependency-detector
+          spec:
+            filePath: ./cmd/shaper-controller/main.go
+            funcName: main
 
   - name: shaper-webhook
     src: ./containers/shaper-webhook/Containerfile
     engine: forge://container-build
+    spec:
+      dependsOn:
+        - engine: forge://go-dependency-detector
+          spec:
+            filePath: ./cmd/shaper-webhook/main.go
+            funcName: main
 
 engines:
   - alias: e2e-testenv
@@ -262,7 +280,7 @@ engines:
                   type: NodePort
                   nodePort: '{{ allocateOpenPort "0.0.0.0" "shaper-e2e-api" 30000 32767 }}'
                 mtlsNodePort: '{{ allocateOpenPort "0.0.0.0" "shaper-e2e-mtls" 30000 32767 }}'
-      - engine: forge://github.com/alexandremahdhaoui/testenv-vm/cmd/testenv-vm@v0.15.1-0.20261224233718-62600df793c5
+      - engine: forge://github.com/alexandremahdhaoui/testenv-vm/cmd/testenv-vm@v0.16.0
         deferTemplates: true
         spec:
           images:
@@ -295,7 +313,7 @@ engines:
                     - "apt-get clean && rm -rf /var/lib/apt/lists/*"
           providers:
             - name: libvirt
-              engine: go://github.com/alexandremahdhaoui/testenv-vm/cmd/providers/testenv-vm-provider-libvirt@v0.15.1-0.20261224233718-62600df793c5
+              engine: go://github.com/alexandremahdhaoui/testenv-vm/cmd/providers/testenv-vm-provider-libvirt@v0.16.0
               default: true
 
           keys:
